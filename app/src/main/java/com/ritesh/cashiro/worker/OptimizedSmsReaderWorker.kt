@@ -807,13 +807,8 @@ private fun getSmsAndRcsCount(scanStartTime: Long): Int {
                 if (trId.startsWith("proto:")) {
                     // Extract sender from tr_id to verify if it's from recognized financial sender
                     val sender = extractRcsSender(trId)
-                    if (sender != null) {
-                        val senderUpper = sender.uppercase()
-                        if (senderUpper.contains("PUNJAB NATIONAL BANK") ||
-                            senderUpper.contains("DEPARTMENT OF POST") ||
-                            senderUpper.contains("DOPBNK")) {
-                            total++
-                        }
+                    if (sender != null && BankParserFactory.isKnownBankSender(sender)) {
+                        total++
                     }
                 }
             }
@@ -897,11 +892,7 @@ private suspend fun streamRcsToChannel(
 
                     // Convert to SmsMessage format for processing
                     if (messageText != null && sender != null) {
-                        val senderUpper = sender.uppercase()
-                        // Process RCS messages from known financial senders (PNB, Department of Post)
-                        if (senderUpper.contains("PUNJAB NATIONAL BANK") ||
-                            senderUpper.contains("DEPARTMENT OF POST") ||
-                            senderUpper.contains("DOPBNK")) {
+                        if (BankParserFactory.isKnownBankSender(sender)) {
                             Log.d(TAG, "RCS message from recognized financial sender: $sender")
                             val rcsMessage = SmsMessage(
                                 id = messageId,

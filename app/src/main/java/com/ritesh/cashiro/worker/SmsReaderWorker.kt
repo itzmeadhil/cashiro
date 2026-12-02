@@ -683,11 +683,7 @@ class SmsReaderWorker @AssistedInject constructor(
                             
                             // Convert to SmsMessage format for processing
                             if (messageText != null && sender != null) {
-                                val senderUpper = sender.uppercase()
-                                // Process RCS messages from PNB or Department of Post
-                                if (senderUpper.contains("PUNJAB NATIONAL BANK") || 
-                                    senderUpper.contains("DEPARTMENT OF POST") || 
-                                    senderUpper.contains("DOPBNK")) {
+                                if (BankParserFactory.isKnownBankSender(sender)) {
                                     Log.d(TAG, "RCS message from recognized sender: $sender")
                                     val rcsMessage = SmsMessage(
                                         id = messageId,
