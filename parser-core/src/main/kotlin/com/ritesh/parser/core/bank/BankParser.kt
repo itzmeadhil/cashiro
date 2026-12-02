@@ -32,6 +32,9 @@ abstract class BankParser {
 
     companion object {
         private const val MAX_SMS_LENGTH = 5000
+        private val DR_CR_PATTERN = Regex("""\b(?:Dr|Cr)\.?\b""", RegexOption.IGNORE_CASE)
+        private val DR_INDICATOR_PATTERN = Regex("""\b(?:Dr\.|DR\b|Debit)""", RegexOption.IGNORE_CASE)
+        private val CR_INDICATOR_PATTERN = Regex("""\b(?:Cr\.|CR\b|Credit)""", RegexOption.IGNORE_CASE)
 
         /**
          * Generic data class representing a parsed balance-update notification.
@@ -172,8 +175,9 @@ abstract class BankParser {
             "spent", "received", "transferred", "paid"
         )
 
-        val hasKeyword = transactionKeywords.any { lowerMessage.contains(it) }
-        
+        val hasKeyword = transactionKeywords.any { lowerMessage.contains(it) } ||
+            DR_CR_PATTERN.containsMatchIn(message)
+
         // Final fallback to SmsFilter for broad pattern matching
         return hasKeyword || SmsFilter.isTransactionMessage(message)
     }
@@ -228,12 +232,14 @@ abstract class BankParser {
             lowerMessage.contains("paid") -> TransactionType.EXPENSE
             lowerMessage.contains("purchase") -> TransactionType.EXPENSE
             lowerMessage.contains("deducted") -> TransactionType.EXPENSE
+            DR_INDICATOR_PATTERN.containsMatchIn(message) -> TransactionType.EXPENSE
 
             lowerMessage.contains("credited") -> TransactionType.INCOME
             lowerMessage.contains("deposited") -> TransactionType.INCOME
             lowerMessage.contains("received") -> TransactionType.INCOME
             lowerMessage.contains("refund") -> TransactionType.INCOME
             lowerMessage.contains("cashback") && !lowerMessage.contains("earn cashback") -> TransactionType.INCOME
+            CR_INDICATOR_PATTERN.containsMatchIn(message) -> TransactionType.INCOME
 
             else -> null
         }

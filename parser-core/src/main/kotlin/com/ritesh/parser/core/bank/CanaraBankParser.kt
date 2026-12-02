@@ -12,6 +12,8 @@ class CanaraBankParser : BankParser() {
     override fun canHandle(sender: String): Boolean {
         val normalizedSender = sender.uppercase()
         return normalizedSender.contains("CANBNK") ||
+                normalizedSender.contains("CANBKNK") ||
+                normalizedSender.contains("CCANBNK") ||
                 normalizedSender.contains("CANARA")
     }
 
@@ -44,6 +46,20 @@ class CanaraBankParser : BankParser() {
             }
         }
 
+        // Pattern: Dr. INR 10.00 / Cr. INR 10.00
+        val drCrPattern = Regex(
+            """(?:Dr\.?|Cr\.?)\s+INR\s*([\d,]+(?:\.\d{2})?)""",
+            RegexOption.IGNORE_CASE
+        )
+        drCrPattern.find(message)?.let { match ->
+            val amount = match.groupValues[1].replace(",", "")
+            return try {
+                BigDecimal(amount)
+            } catch (e: NumberFormatException) {
+                null
+            }
+        }
+
         // Fall back to base class patterns
         return super.extractAmount(message)
     }
@@ -61,8 +77,20 @@ class CanaraBankParser : BankParser() {
             }
         }
 
+        // Pattern: Dr. INR 10.00 ... to Santhanamari; UPI:
+        val drCrMerchantPattern = Regex(
+            """\b(?:Dr\.?|Cr\.?)\s+INR\s*[\d,]+(?:\.\d{2})?.*?\s+to\s+([^;.\n]+?)(?:;|\s+UPI|\s+Ref|-Canara|$)""",
+            RegexOption.IGNORE_CASE
+        )
+        drCrMerchantPattern.find(message)?.let { match ->
+            val merchant = cleanMerchantName(match.groupValues[1].trim())
+            if (isValidMerchantName(merchant)) {
+                return merchant
+            }
+        }
+
         // Check if it's a generic debit
-        if (message.contains("DEBITED", ignoreCase = true)) {
+        if (message.contains("DEBITED", ignoreCase = true) || Regex("""\bDr\.?\b""", RegexOption.IGNORE_CASE).containsMatchIn(message)) {
             return "Canara Bank Debit"
         }
 
@@ -98,6 +126,20 @@ class CanaraBankParser : BankParser() {
             }
         }
 
+        // Pattern: Bal INR 18,583.84
+        val balInrPattern = Regex(
+            """\bBal\s+INR\s+([\d,]+(?:\.\d{2})?)""",
+            RegexOption.IGNORE_CASE
+        )
+        balInrPattern.find(message)?.let { match ->
+            val balanceStr = match.groupValues[1].replace(",", "")
+            return try {
+                BigDecimal(balanceStr)
+            } catch (e: NumberFormatException) {
+                null
+            }
+        }
+
         return super.extractBalance(message)
     }
 
@@ -108,6 +150,15 @@ class CanaraBankParser : BankParser() {
             RegexOption.IGNORE_CASE
         )
         upiRefPattern.find(message)?.let { match ->
+            return match.groupValues[1]
+        }
+
+        // Pattern: UPI: 670252585672
+        val upiColonPattern = Regex(
+            """UPI:\s*(\d+)""",
+            RegexOption.IGNORE_CASE
+        )
+        upiColonPattern.find(message)?.let { match ->
             return match.groupValues[1]
         }
 
@@ -125,11 +176,16 @@ class CanaraBankParser : BankParser() {
         // Check for Canara-specific transaction keywords
         if (lowerMessage.contains("paid thru") ||
             lowerMessage.contains("has been debited") ||
-            lowerMessage.contains("has been credited")
+            lowerMessage.contains("has been credited") ||
+            DR_CR_PATTERN.containsMatchIn(message)
         ) {
             return true
         }
 
         return super.isTransactionMessage(message)
+    }
+
+    companion object {
+        private val DR_CR_PATTERN = Regex("""\b(?:Dr|Cr)\.?\b""", RegexOption.IGNORE_CASE)
     }
 }
