@@ -25,12 +25,19 @@
     <string name="export_data_sub">Backup your data to a file</string>
     <string name="import_data">Import Data</string>
     <string name="import_data_sub">Restore data from backup</string>
-    <string name="import_pdf_statement">Import PDF Statement</string>
-    <string name="import_pdf_statement_sub">Scan GPay or PhonePe PDF statements</string>
+
+    <string name="import_bank_statements">Import Bank Statements</string>
+    <string name="import_bank_statements_sub">Pick a bank account, then import its statement PDF</string>
+    <string name="select_bank_account">Select Bank Account</string>
+    <string name="select_bank_account_sub">Choose which account this statement belongs to</string>
+    <string name="no_bank_accounts_found">No bank accounts found in app yet. You can still import and create one from the statement.</string>
+    <string name="continue_without_account">Continue without selecting</string>
+    <string name="import_pdf_statement">Import Bank Statements</string>
+    <string name="import_pdf_statement_sub">Scan GPay, PhonePe, or Canara Bank PDF statements</string>
     <string name="import_cashew_backup">Import from Cashew</string>
     <string name="import_cashew_backup_sub">Import SQLite or CSV files from Cashew app</string>
-    <string name="pdf_support_warning_title">Only PDFs from GPay and PhonePe are currently supported.</string>
-    <string name="pdf_support_warning_sub">Balance chart won\'t add any bank balance information from PDFs as it isn\'t available in the statement data.</string>
+    <string name="pdf_support_warning_title">Supported PDFs: GPay, PhonePe, Canara Bank.</string>
+    <string name="pdf_support_warning_sub">Balance chart won\'t add bank balance information from PDFs when it isn\'t available in the statement data.</string>
     <string name="immediately">Immediately</string>
     <string name="one_minute">1 minute</string>
     <string name="minutes_format">%1$d minutes</string>

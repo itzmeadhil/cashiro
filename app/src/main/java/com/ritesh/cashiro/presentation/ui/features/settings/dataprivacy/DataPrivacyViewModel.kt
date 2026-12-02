@@ -18,6 +18,7 @@ import com.ritesh.cashiro.data.backup.ImportStrategy
 import com.ritesh.cashiro.data.database.entity.AccountBalanceEntity
 import com.ritesh.cashiro.data.database.entity.TransactionEntity
 import com.ritesh.cashiro.data.database.entity.TransactionType
+import com.ritesh.cashiro.data.parser.pdf.CanaraBankPdfParser
 import com.ritesh.cashiro.data.parser.pdf.GPayPdfParser
 import com.ritesh.cashiro.data.parser.pdf.PhonePePdfParser
 import com.ritesh.cashiro.data.preferences.UserPreferencesRepository
@@ -60,6 +61,14 @@ class DataPrivacyViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(DataPrivacyUiState())
     val uiState: StateFlow<DataPrivacyUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            accountBalanceRepository.getAllLatestBalances().collect { accounts ->
+                _uiState.update { it.copy(pdfImportAccounts = accounts) }
+            }
+        }
+    }
 
     fun exportBackup(config: BackupConfiguration) {
         viewModelScope.launch {
@@ -244,7 +253,7 @@ class DataPrivacyViewModel @Inject constructor(
 
                 Log.d("DataPrivacyViewModel", "Extracted Text (first 500 chars): ${text.take(500)}")
 
-                val parsers = listOf(GPayPdfParser(), PhonePePdfParser())
+                val parsers = listOf(GPayPdfParser(), PhonePePdfParser(), CanaraBankPdfParser())
                 var parsedTransactions = emptyList<com.ritesh.parser.core.ParsedTransaction>()
 
                 for (parser in parsers) {
@@ -258,7 +267,7 @@ class DataPrivacyViewModel @Inject constructor(
                 }
 
                 if (parsedTransactions.isEmpty()) {
-                    throw Exception("No transactions found in this PDF. Please ensure you are importing a supported GPay or PhonePe statement.")
+                    throw Exception("No transactions found in this PDF. Supported: GPay, PhonePe, Canara Bank statements.")
                 }
 
                 // Collect distinct account last-4 values from all transactions.
@@ -338,7 +347,8 @@ class DataPrivacyViewModel @Inject constructor(
 
     fun confirmPdfImport(
         accountDecisions: Map<String, AccountImportDecision>,
-        transactionDecisions: Map<Int, TransactionImportDecision>
+        transactionDecisions: Map<Int, TransactionImportDecision>,
+        preferredAccountLast4: String? = null
     ) {
         val analysis = _uiState.value.pdfAnalysisResult ?: return
         viewModelScope.launch {
@@ -347,14 +357,20 @@ class DataPrivacyViewModel @Inject constructor(
 
                 // Resolve/create account for each last4 based on user's decision.
                 val resolvedAccounts = mutableMapOf<String, Pair<String, String>>() // last4 → (bankName, last4)
-
+                val preferredAccount = preferredAccountLast4?.let { last4 ->
+                    _uiState.value.pdfImportAccounts.firstOrNull { it.accountLast4 == last4 }
+                }
                 var newAccountsCreated = false
                 for (match in analysis.accountMatches) {
+                    if (preferredAccount != null) {
+                        resolvedAccounts[match.last4] = preferredAccount.bankName to preferredAccount.accountLast4
+                        continue
+                    }
                     val decision = accountDecisions[match.last4] ?: AccountImportDecision.MERGE_WITH_EXISTING
                     val accountPair: Pair<String, String> = if (decision == AccountImportDecision.MERGE_WITH_EXISTING && match.existingAccount != null) {
                         match.existingAccount.bankName to match.last4
                     } else {
-                        // Create a new "PhonePe" account for this last4.
+                        // Create account for this last4.
                         val newAccount = AccountBalanceEntity(
                             bankName = match.bankNameInPdf,
                             accountLast4 = match.last4,
@@ -363,7 +379,6 @@ class DataPrivacyViewModel @Inject constructor(
                             sourceType = "PDF_IMPORT",
                             iconName = "type_finance_bank"
                         )
-                        // Only insert if not already existing for that last4+bank combo.
                         val existing = accountBalanceRepository.getLatestBalance(match.bankNameInPdf, match.last4)
                         if (existing == null) {
                             accountBalanceRepository.insertBalance(newAccount)

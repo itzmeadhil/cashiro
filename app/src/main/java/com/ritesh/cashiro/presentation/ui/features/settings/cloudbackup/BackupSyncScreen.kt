@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material3.AlertDialog
@@ -174,6 +175,8 @@ fun BackupSyncScreen(
     var restorePassphraseInput by remember { mutableStateOf("") }
     var snapshotToDelete by remember { mutableStateOf<CloudFileInfo?>(null) }
     var showExportDialog by remember { mutableStateOf(false) }
+    var showBankStatementImportDialog by remember { mutableStateOf(false) }
+    var selectedStatementAccountLast4 by remember { mutableStateOf<String?>(null) }
 
     // File launchers for Data Management
     val exportLauncher = rememberLauncherForActivityResult(
@@ -354,7 +357,8 @@ fun BackupSyncScreen(
                     onIndexChange = { selectedTab = it },
                     options = listOf(
                         stringResource(R.string.backup_tab),
-                        stringResource(R.string.restore)
+                        stringResource(R.string.restore),
+                        stringResource(R.string.import_bank_statements)
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -910,36 +914,6 @@ fun BackupSyncScreen(
                             padding = PaddingValues(0.dp)
                         )
 
-                        // Import PDF Statement
-                        ListItem(
-                            headline = { Text(stringResource(R.string.import_pdf_statement)) },
-                            supporting = { Text(stringResource(R.string.import_pdf_statement_sub)) },
-                            leading = {
-                                Box(
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .background(orange_light, CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.PictureAsPdf,
-                                        contentDescription = null,
-                                        tint = orange_dark
-                                    )
-                                }
-                            },
-                            trailing = {
-                                Icon(
-                                    Icons.Rounded.ChevronRight,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            },
-                            onClick = { pdfImportLauncher.launch("application/pdf") },
-                            shape = ListItemPosition.Middle.toShape(),
-                            padding = PaddingValues(0.dp)
-                        )
-
                         // Import from Cashew
                         ListItem(
                             headline = { Text(stringResource(R.string.import_cashew_backup)) },
@@ -969,44 +943,125 @@ fun BackupSyncScreen(
                             shape = ListItemPosition.Bottom.toShape(),
                             padding = PaddingValues(0.dp)
                         )
+                    }
+                    }
 
-                        // PDF Support Warning
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = Spacing.sm),
-                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
-                            shape = MaterialTheme.shapes.large,
+                    if (tab == 2) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(Spacing.md)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(Spacing.md),
-                                verticalAlignment = Alignment.Top,
-                                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
-                            ) {
-                                Icon(
-                                    imageVector = Iconax.Information,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onErrorContainer,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                                Column(
-                                    verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+                            Text(
+                                text = stringResource(R.string.select_bank_account),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = stringResource(R.string.select_bank_account_sub),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            if (dataPrivacyUiState.pdfImportAccounts.isEmpty()) {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    shape = MaterialTheme.shapes.large
                                 ) {
                                     Text(
-                                        text = stringResource(R.string.pdf_support_warning_title),
+                                        text = stringResource(R.string.no_bank_accounts_found),
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onErrorContainer,
-                                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                                        modifier = Modifier.padding(Spacing.md),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    Text(
-                                        text = stringResource(R.string.pdf_support_warning_sub),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onErrorContainer.copy(0.8f)
+                                }
+                            } else {
+                                Column(verticalArrangement = Arrangement.spacedBy(1.5.dp)) {
+                                    dataPrivacyUiState.pdfImportAccounts.forEachIndexed { index, account ->
+                                        val isSelected = selectedStatementAccountLast4 == account.accountLast4
+                                        val pos = when {
+                                            dataPrivacyUiState.pdfImportAccounts.size == 1 -> ListItemPosition.Single
+                                            index == 0 -> ListItemPosition.Top
+                                            index == dataPrivacyUiState.pdfImportAccounts.lastIndex -> ListItemPosition.Bottom
+                                            else -> ListItemPosition.Middle
+                                        }
+                                        ListItem(
+                                            headline = { Text("${account.bankName} ••${account.accountLast4}") },
+                                            supporting = { Text(if (isSelected) "Selected for import" else "Tap to select") },
+                                            leading = {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(48.dp)
+                                                        .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant, CircleShape),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.AccountBalance,
+                                                        contentDescription = null,
+                                                        tint = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            },
+                                            trailing = {
+                                                RadioButton(selected = isSelected, onClick = null)
+                                            },
+                                            onClick = { selectedStatementAccountLast4 = account.accountLast4 },
+                                            shape = pos.toShape(),
+                                            padding = PaddingValues(0.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            Button(
+                                onClick = { pdfImportLauncher.launch("application/pdf") },
+                                modifier = Modifier.fillMaxWidth(),
+                                shapes = ButtonDefaults.shapes()
+                            ) {
+                                Text(stringResource(R.string.import_bank_statements))
+                            }
+
+                            if (selectedStatementAccountLast4 != null) {
+                                TextButton(
+                                    onClick = { selectedStatementAccountLast4 = null },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(stringResource(R.string.continue_without_account))
+                                }
+                            }
+
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
+                                shape = MaterialTheme.shapes.large,
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(Spacing.md),
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+                                ) {
+                                    Icon(
+                                        imageVector = Iconax.Information,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                                        modifier = Modifier.size(24.dp)
                                     )
+                                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                                        Text(
+                                            text = stringResource(R.string.pdf_support_warning_title),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onErrorContainer,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.pdf_support_warning_sub),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onErrorContainer.copy(0.8f)
+                                        )
+                                    }
                                 }
                             }
                         }
-                    }
                     }
                 }
 
@@ -1437,7 +1492,7 @@ fun BackupSyncScreen(
         PdfImportSheet(
             analysisResult = result,
             onConfirm = { transactionDecisions, accountDecisions -> 
-                dataPrivacyViewModel.confirmPdfImport(accountDecisions, transactionDecisions)
+                dataPrivacyViewModel.confirmPdfImport(accountDecisions, transactionDecisions, selectedStatementAccountLast4)
             },
             onDismiss = { dataPrivacyViewModel.dismissPdfImport() }
         )
