@@ -1124,6 +1124,28 @@ object CategoryMapping {
         }
         return "Miscellaneous"
     }
+
+    // UPI ID: <handle>@<psp>. The trailing \b + lookahead rejects email domains like "x@bank.com".
+    private val UPI_ID_REGEX = Regex("""\b([a-z0-9._-]{2,})@[a-z0-9]+\b(?!\.[a-z])""", RegexOption.IGNORE_CASE)
+
+    // Handles that name the payment app, not the payee.
+    private val GENERIC_UPI_HANDLES = setOf(
+        "upi", "ybl", "npci", "paytm", "phonepe", "gpay", "googlepay", "tez", "bharatpe", "q"
+    )
+
+    /**
+     * Category inferred from the payee's UPI ID handle in [text] (e.g. "swiggy" in
+     * "swiggy@ybl"), or null when no handle maps to a known category.
+     * Fallback for when the merchant name alone does not match a rule.
+     */
+    fun getCategoryFromUpiId(text: String?): String? {
+        if (text.isNullOrBlank()) return null
+        return UPI_ID_REGEX.findAll(text)
+            .map { it.groupValues[1].lowercase(Locale.ROOT) }
+            .filter { handle -> handle.any { it.isLetter() } && handle !in GENERIC_UPI_HANDLES }
+            .map { getCategory(it) }
+            .firstOrNull { it != "Miscellaneous" }
+    }
 }
 
 /**

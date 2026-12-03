@@ -35,7 +35,7 @@ fun ParsedTransaction.toEntity(): TransactionEntity {
         id = 0, // Auto-generated
         amount = amount,
         merchantName = normalizedMerchant ?: "Unknown Merchant",
-        category = determineCategory(merchant, entityType),
+        category = determineCategory(merchant, entityType, smsBody),
         transactionType = entityType,
         dateTime = dateTime,
         description = description,
@@ -76,12 +76,10 @@ private fun normalizeMerchantName(name: String): String {
 /**
  * Determines the category based on merchant name and transaction type.
  */
-private fun determineCategory(merchant: String?, type: TransactionType): String {
-    val merchantName = merchant ?: return "Miscellaneous"
-
+private fun determineCategory(merchant: String?, type: TransactionType, smsBody: String?): String {
     // Special handling for income transactions
     if (type == TransactionType.INCOME) {
-        val merchantLower = merchantName.lowercase()
+        val merchantLower = merchant?.lowercase() ?: return "Miscellaneous"
         return when {
             merchantLower.contains("salary") -> "Salary"
             merchantLower.contains("refund") -> "Refunds"
@@ -92,8 +90,10 @@ private fun determineCategory(merchant: String?, type: TransactionType): String 
         }
     }
 
-    // Use unified category mapping for expenses
-    return CategoryMapping.getCategory(merchantName)
+    // Use unified category mapping for outflows; fall back to the payee's UPI ID handle.
+    return CategoryMapping.getCategory(merchant.orEmpty()).takeIf { it != "Miscellaneous" }
+        ?: CategoryMapping.getCategoryFromUpiId(smsBody)
+        ?: "Miscellaneous"
 }
 
 /**

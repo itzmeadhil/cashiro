@@ -24,6 +24,7 @@ import com.ritesh.cashiro.data.parser.pdf.PhonePePdfParser
 import com.ritesh.cashiro.data.preferences.UserPreferencesRepository
 import com.ritesh.cashiro.data.repository.AccountBalanceRepository
 import com.ritesh.cashiro.data.repository.SubcategoryRepository
+import com.ritesh.cashiro.data.repository.MerchantMappingRepository
 import com.ritesh.cashiro.data.repository.TransactionRepository
 import com.ritesh.cashiro.presentation.common.icons.CategoryMapping
 import com.ritesh.cashiro.domain.repository.RuleRepository
@@ -57,7 +58,8 @@ class DataPrivacyViewModel @Inject constructor(
     private val userPreferencesRepository: UserPreferencesRepository,
     private val ruleRepository: RuleRepository,
     private val ruleEngine: RuleEngine,
-    private val subcategoryRepository: SubcategoryRepository
+    private val subcategoryRepository: SubcategoryRepository,
+    private val merchantMappingRepository: MerchantMappingRepository
 ) : ViewModel() {
 
     private val sharedPrefs = context.getSharedPreferences("account_prefs", Context.MODE_PRIVATE)
@@ -335,7 +337,7 @@ class DataPrivacyViewModel @Inject constructor(
                     }
 
                     // Preview the category/subcategory mapping without writing to the DB.
-                    val mappedCategoryName = CategoryMapping.getCategory(parsed.merchant.orEmpty())
+                    val mappedCategoryName = statementCategoryFor(parsed)
                     val subcategoryName = normalizeSubcategoryName(parsed.description)
                     val match = subcategoryName?.let {
                         subcategoryRepository.findSubcategoryMatch(
@@ -519,7 +521,7 @@ class DataPrivacyViewModel @Inject constructor(
                         // The statement note (description) maps to an existing subcategory when
                         // one matches (its parent category then wins), otherwise one is created.
                         val isIncome = entityType == TransactionType.INCOME
-                        val categoryName = CategoryMapping.getCategory(parsed.merchant.orEmpty())
+                        val categoryName = statementCategoryFor(parsed)
                         val mappedCategory = categoryCache[categoryName]
                             ?: subcategoryRepository.ensureCategory(
                                 categoryName = categoryName,
@@ -611,6 +613,22 @@ class DataPrivacyViewModel @Inject constructor(
         return MessageDigest.getInstance("MD5")
             .digest(input.toByteArray())
             .joinToString("") { "%02x".format(it) }
+    }
+
+    /**
+     * Category for a statement row: the user's saved merchant mapping, then the merchant
+     * keyword rules, then (for outflows) the payee's UPI ID handle in the statement line.
+     */
+    private suspend fun statementCategoryFor(parsed: com.ritesh.parser.core.ParsedTransaction): String {
+        val merchant = parsed.merchant.orEmpty()
+        if (merchant.isNotBlank()) {
+            merchantMappingRepository.getCategoryForMerchant(merchant)?.let { return it }
+        }
+        val byMerchant = CategoryMapping.getCategory(merchant)
+        if (byMerchant != "Miscellaneous" || parsed.type == com.ritesh.parser.core.TransactionType.INCOME) {
+            return byMerchant
+        }
+        return CategoryMapping.getCategoryFromUpiId(parsed.smsBody) ?: byMerchant
     }
 
     /** Turns a statement note into a stable Title Case subcategory name. */
