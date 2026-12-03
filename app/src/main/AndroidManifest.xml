@@ -37,6 +37,12 @@
         android:supportsRtl="true"
         android:localeConfig="@xml/locales_config"
         android:theme="@style/Theme.CashiroCompose">
+
+        <!-- Lets the on-device LLM use the GPU (OpenCL). Since Android 12, vendor public
+             libraries must be declared or loading them fails and inference falls back to CPU. -->
+        <uses-native-library
+            android:name="libOpenCL.so"
+            android:required="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

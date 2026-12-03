@@ -27,3 +27,23 @@ class CategoryMappingUpiIdTest {
         assertNull(CategoryMapping.getCategoryFromUpiId(""))
     }
 }
+
+class CategoryMappingNoteTest {
+
+    @Test
+    fun `maps payment notes, including bank-wrapped ones`() {
+        assertEquals("Food & Drinks", CategoryMapping.getCategoryFromNote("TEA"))
+        assertEquals("Food & Drinks", CategoryMapping.getCategoryFromNote("VADA I"))
+        assertEquals("Transport", CategoryMapping.getCategoryFromNote("PETRO L"))
+        assertNull(CategoryMapping.getCategoryFromNote("MYCREDIT"))
+        assertNull(CategoryMapping.getCategoryFromNote(null))
+    }
+
+    @Test
+    fun `detects payees with personal titles`() {
+        kotlin.test.assertTrue(CategoryMapping.looksLikePerson("MR SAMPLE"))
+        kotlin.test.assertTrue(CategoryMapping.looksLikePerson("Mrs. Sample"))
+        kotlin.test.assertFalse(CategoryMapping.looksLikePerson("MRF TYRES"))
+        kotlin.test.assertFalse(CategoryMapping.looksLikePerson("SAMPLE TEA STALL"))
+    }
+}

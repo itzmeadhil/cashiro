@@ -248,6 +248,9 @@ class TransactionRepository @Inject constructor(
     suspend fun getUncategorizedSpendMerchants(): List<String> =
         transactionDao.getUncategorizedSpendMerchants()
 
+    suspend fun getUncategorizedSpendSamples(merchantName: String) =
+        transactionDao.getUncategorizedSpendSamples(merchantName)
+
     suspend fun getUncategorizedSpendSubcategories(merchantName: String): List<String?> =
         transactionDao.getUncategorizedSpendSubcategories(merchantName)
 

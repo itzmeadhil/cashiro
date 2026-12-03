@@ -6,6 +6,11 @@ import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.Message
+import com.google.ai.edge.litertlm.MessageCallback
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeoutOrNull
 import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
@@ -18,13 +23,19 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
 private const val TAG = "LiteRtLmServiceImpl"
+
+// Context (prompt + reply) the engine reserves memory for. The model supports 4096, but that
+// working memory pushed the app to ~2.3 GB and Android killed it on 6 GB phones. Chat needs
+// ~600-1500 tokens (financial summary + 3 exchanges + reply); the categorizer far less.
+private const val MAX_NUM_TOKENS = 2048
+// How long to wait for the native decoder to confirm it stopped after a cancel.
+private const val NATIVE_STOP_TIMEOUT_MS = 10_000L
 
 /**
  * LiteRT-LM (com.google.ai.edge.litertlm) implementation of [LlmService].
@@ -89,6 +100,7 @@ class LiteRtLmServiceImpl(
                 val config = EngineConfig(
                     modelPath = modelPath,
                     backend = backend,
+                    maxNumTokens = MAX_NUM_TOKENS,
                     cacheDir = cacheDir.absolutePath
                 )
                 Log.d(TAG, "Initializing LiteRT-LM engine. backend=$backend, model=$modelPath")
@@ -168,10 +180,10 @@ class LiteRtLmServiceImpl(
         throw e // Re-throw to cancel the flow
     }.flowOn(Dispatchers.IO)
 
-    override suspend fun generateOneShot(prompt: String): Result<String> = withContext(Dispatchers.IO) {
+    override suspend fun generateOneShot(prompt: String, maxOutputTokens: Int): Result<String> = withContext(Dispatchers.IO) {
         generationLock.withLock {
             try {
-                replaceConversation()
+                replaceConversation(maxOutputTokens = maxOutputTokens)
                 val sb = StringBuilder()
                 flow { emitResponse(prompt) }.collect { sb.append(it) }
                 Result.success(sb.toString())
@@ -188,10 +200,13 @@ class LiteRtLmServiceImpl(
 
     private fun replaceConversation(
         systemInstruction: Contents? = null,
-        initialMessages: List<Message> = emptyList()
+        initialMessages: List<Message> = emptyList(),
+        maxOutputTokens: Int? = null
     ) {
         try { conversation?.close() } catch (_: Exception) { }
-        conversation = engine?.createConversation(buildConversationConfig(systemInstruction, initialMessages))
+        conversation = engine?.createConversation(
+            buildConversationConfig(systemInstruction, initialMessages, maxOutputTokens)
+        )
     }
 
     private suspend fun kotlinx.coroutines.flow.FlowCollector<String>.emitResponse(prompt: String) {
@@ -201,16 +216,43 @@ class LiteRtLmServiceImpl(
         // Length only: the prompt carries the user's financial data.
         Log.d(TAG, "Sending message (${prompt.length} chars)")
 
-        conv.sendMessageAsync(prompt)
-            .map { message ->
-                // Extract all text parts from the Message's Contents bag
-                message.contents.contents
+        // Callback API instead of the library's Flow: its Flow does not stop the native
+        // decoder when the collector is cancelled, and closing a conversation while the
+        // decoder is still running crashes the process (SIGSEGV in liblitertlm_jni).
+        val chunks = Channel<String>(Channel.UNLIMITED)
+        val nativeFinished = CompletableDeferred<Unit>()
+        conv.sendMessageAsync(prompt, object : MessageCallback {
+            override fun onMessage(message: Message) {
+                val text = message.contents.contents
                     .filterIsInstance<Content.Text>()
                     .joinToString("") { it.text }
+                if (text.isNotEmpty()) chunks.trySend(text)
             }
-            .collect { textChunk ->
-                if (textChunk.isNotEmpty()) emit(textChunk)
+
+            override fun onDone() {
+                chunks.close()
+                nativeFinished.complete(Unit)
             }
+
+            override fun onError(throwable: Throwable) {
+                chunks.close(throwable)
+                nativeFinished.complete(Unit)
+            }
+        }, emptyMap())
+
+        try {
+            for (chunk in chunks) emit(chunk)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // Stop the decoder and wait for it to finish before releasing the lock, so no one
+            // can close this conversation underneath it.
+            withContext(NonCancellable) {
+                try { conv.cancelProcess() } catch (_: Throwable) { }
+                if (withTimeoutOrNull(NATIVE_STOP_TIMEOUT_MS) { nativeFinished.await() } == null) {
+                    Log.w(TAG, "Native decoder did not confirm stop within ${NATIVE_STOP_TIMEOUT_MS}ms")
+                }
+            }
+            throw e
+        }
     }
 
     /**
@@ -263,7 +305,8 @@ class LiteRtLmServiceImpl(
      */
     private fun buildConversationConfig(
         systemInstruction: Contents? = null,
-        initialMessages: List<Message> = emptyList()
+        initialMessages: List<Message> = emptyList(),
+        maxOutputTokens: Int? = null
     ): ConversationConfig {
         val sampler = SamplerConfig(
             topK = 10,
@@ -275,6 +318,7 @@ class LiteRtLmServiceImpl(
         return ConversationConfig(
             systemInstruction = systemInstruction,
             initialMessages = initialMessages,
+            maxOutputToken = maxOutputTokens,
             samplerConfig = sampler,
             thinkingConfig = ThinkingConfig(enableThinking = false)
         )

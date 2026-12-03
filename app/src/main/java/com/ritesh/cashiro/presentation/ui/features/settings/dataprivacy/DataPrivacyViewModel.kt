@@ -624,7 +624,7 @@ class DataPrivacyViewModel @Inject constructor(
 
     /**
      * Category for a statement row: the user's saved merchant mapping, then the merchant
-     * keyword rules, then (for outflows) the payee's UPI ID handle in the statement line.
+     * keyword rules, then (for outflows) the payment note, then the payee's UPI ID handle.
      */
     private suspend fun statementCategoryFor(parsed: com.ritesh.parser.core.ParsedTransaction): String {
         val merchant = parsed.merchant.orEmpty()
@@ -635,7 +635,9 @@ class DataPrivacyViewModel @Inject constructor(
         if (byMerchant != "Miscellaneous" || parsed.type == com.ritesh.parser.core.TransactionType.INCOME) {
             return byMerchant
         }
-        return CategoryMapping.getCategoryFromUpiId(parsed.smsBody) ?: byMerchant
+        return CategoryMapping.getCategoryFromNote(parsed.description)
+            ?: CategoryMapping.getCategoryFromUpiId(parsed.smsBody)
+            ?: byMerchant
     }
 
     /** Turns a statement note into a stable Title Case subcategory name. */

@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CloudSync
@@ -44,6 +45,8 @@ import androidx.compose.material.icons.rounded.Webhook
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -94,6 +97,7 @@ import com.ritesh.cashiro.presentation.ui.icons.Status
 import com.ritesh.cashiro.presentation.ui.theme.Dimensions
 import com.ritesh.cashiro.presentation.ui.theme.Spacing
 import com.ritesh.cashiro.presentation.ui.theme.blue_dark
+import com.ritesh.cashiro.worker.AiCategorizationState
 import com.ritesh.cashiro.presentation.ui.theme.blue_light
 import com.ritesh.cashiro.presentation.ui.theme.cyan_dark
 import com.ritesh.cashiro.presentation.ui.theme.cyan_light
@@ -933,6 +937,15 @@ fun SettingsScreen(
                             shape = ListItemPosition.Top.toShape(),
                             padding = PaddingValues(0.dp)
                         )
+                        if (downloadState == DownloadState.COMPLETED) {
+                            val aiCategorizationState by settingsViewModel.aiCategorizationState
+                                .collectAsStateWithLifecycle()
+                            AiCategorizeItem(
+                                state = aiCategorizationState,
+                                onRun = settingsViewModel::runAiCategorization,
+                                onCancel = settingsViewModel::cancelAiCategorization
+                            )
+                        }
                     }
                     // Notifications
                     ListItem(
@@ -1165,4 +1178,83 @@ fun LanguageTrailing(
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
+}
+
+/** Settings row that runs the on-device AI categorization and shows its live progress. */
+@Composable
+private fun AiCategorizeItem(
+    state: AiCategorizationState,
+    onRun: () -> Unit,
+    onCancel: () -> Unit
+) {
+    val isActive = state is AiCategorizationState.Queued || state is AiCategorizationState.Running
+    ListItem(
+        headline = {
+            Text(
+                text = stringResource(R.string.ai_categorize_title),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium
+            )
+        },
+        supporting = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Text(
+                    text = when (state) {
+                        AiCategorizationState.Idle -> stringResource(R.string.ai_categorize_subtitle_idle)
+                        AiCategorizationState.Queued -> stringResource(R.string.ai_categorize_subtitle_queued)
+                        is AiCategorizationState.Running -> stringResource(
+                            R.string.ai_categorize_subtitle_running, state.done, state.total, state.moved
+                        )
+                        is AiCategorizationState.Finished -> when {
+                            state.cancelled -> stringResource(
+                                R.string.ai_categorize_subtitle_cancelled, state.categorized, state.moved
+                            )
+                            state.total == 0 -> stringResource(R.string.ai_categorize_subtitle_nothing)
+                            else -> stringResource(
+                                R.string.ai_categorize_subtitle_done, state.categorized, state.total, state.moved
+                            )
+                        }
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (state is AiCategorizationState.Running && state.currentMerchant != null) {
+                    Text(
+                        text = stringResource(R.string.ai_categorize_subtitle_running_merchant, state.currentMerchant),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                }
+                when (state) {
+                    AiCategorizationState.Queued -> LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    is AiCategorizationState.Running -> LinearProgressIndicator(
+                        progress = { if (state.total > 0) state.done.toFloat() / state.total else 0f },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    else -> Unit
+                }
+            }
+        },
+        leading = {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .background(color = purple_light, shape = CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.Category, contentDescription = null, tint = purple_dark)
+            }
+        },
+        trailing = {
+            if (isActive) {
+                TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+            } else {
+                TextButton(onClick = onRun) { Text(stringResource(R.string.ai_categorize_run)) }
+            }
+        },
+        shape = ListItemPosition.Middle.toShape(),
+        padding = PaddingValues(0.dp)
+    )
 }

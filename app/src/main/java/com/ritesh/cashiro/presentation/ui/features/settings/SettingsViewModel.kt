@@ -397,6 +397,15 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    /** Live progress of the on-device AI categorization run. */
+    val aiCategorizationState = com.ritesh.cashiro.worker.AiCategorizationProgress.state
+
+    fun runAiCategorization() =
+        com.ritesh.cashiro.worker.MerchantCategorizationWorker.enqueueManual(context)
+
+    fun cancelAiCategorization() =
+        com.ritesh.cashiro.worker.MerchantCategorizationWorker.cancel(context)
+
     fun cancelDownload() {
         viewModelScope.launch {
             currentDownloadId?.let { it ->

@@ -127,7 +127,7 @@ class ChatViewModel @Inject constructor(
         val allText = actualSystemPromptText + " " + allMsgs.filter { !it.isSystemPrompt }.joinToString(" ") { it.message } + " " + current
         val totalChars = allText.length
         val estimatedTokens = TokenUtils.estimateTokens(allText)
-        val maxTokens = 4096 // Qwen3-0.6B context window (4096 tokens)
+        val maxTokens = 2048 // engine context cap (LiteRtLmServiceImpl.MAX_NUM_TOKENS)
         
         // Count only visible messages for UI
         val visibleCount = allMsgs.count { !it.isSystemPrompt }

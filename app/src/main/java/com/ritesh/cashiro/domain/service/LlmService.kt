@@ -24,8 +24,9 @@ interface LlmService {
     /**
      * Runs [prompt] in a fresh conversation and returns the full reply. Serialized with chat
      * generation, and leaves a clean conversation behind so chat history is not affected.
-     * Failures are returned, never routed to the crash screen.
+     * Failures are returned, never routed to the crash screen. The reply is capped at
+     * [maxOutputTokens] so a run can always stop promptly.
      */
-    suspend fun generateOneShot(prompt: String): Result<String>
+    suspend fun generateOneShot(prompt: String, maxOutputTokens: Int = 32): Result<String>
     fun isInitialized(): Boolean
 }

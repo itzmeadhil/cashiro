@@ -1,6 +1,7 @@
 package com.ritesh.cashiro.data.manager
 
-import com.ritesh.cashiro.data.manager.MerchantCategoryClassifier.Companion.buildPrompt
+import com.ritesh.cashiro.data.manager.MerchantCategoryClassifier.Companion.buildBatchPrompt
+import com.ritesh.cashiro.data.manager.MerchantCategoryClassifier.Companion.parseBatch
 import com.ritesh.cashiro.data.manager.MerchantCategoryClassifier.Companion.parseCategory
 import org.junit.Test
 import kotlin.test.assertEquals
@@ -32,10 +33,33 @@ class MerchantCategoryClassifierTest {
     }
 
     @Test
-    fun `prompt lists categories and flattens the merchant name`() {
-        val prompt = buildPrompt("SAMPLE\nSTORE   LTD", categories)
-        assertTrue(prompt.contains("Food & Drinks, Groceries, Transport, Miscellaneous"))
-        assertTrue(prompt.contains("Merchant: SAMPLE STORE LTD\n"))
-        assertTrue(prompt.endsWith("Category:"))
+    fun `batch prompt numbers merchants and lists categories once`() {
+        val prompt = buildBatchPrompt(
+            listOf(
+                MerchantCategoryClassifier.MerchantEvidence("SAMPLE\nSTORE   LTD", listOf("TEA"), java.math.BigDecimal("20.00")),
+                MerchantCategoryClassifier.MerchantEvidence("CITY CAB")
+            ),
+            categories
+        )
+        assertEquals(1, Regex("Food & Drinks").findAll(prompt).count())
+        assertTrue(prompt.contains("1. SAMPLE STORE LTD | notes: TEA | usual amount: 20\n2. CITY CAB\n"))
+        assertTrue(prompt.endsWith("Answer:"))
+    }
+
+    @Test
+    fun `parses numbered batch answers back to merchants`() {
+        val merchants = listOf("SHOP A", "CAB B", "PERSON C")
+        val reply = "1. Groceries\n2) **Transport**\n3. Miscellaneous"
+        assertEquals(
+            mapOf("SHOP A" to "Groceries", "CAB B" to "Transport", "PERSON C" to "Miscellaneous"),
+            parseBatch(reply, merchants, categories)
+        )
+    }
+
+    @Test
+    fun `batch parsing leaves skipped, unknown and out-of-range lines out or null`() {
+        val merchants = listOf("SHOP A", "CAB B", "PERSON C")
+        val reply = "Here you go:\n1. Groceries\n3. Electronics\n7. Transport\n1. Transport"
+        assertEquals(mapOf("SHOP A" to "Groceries", "PERSON C" to null), parseBatch(reply, merchants, categories))
     }
 }

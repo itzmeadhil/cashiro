@@ -6,6 +6,12 @@ import com.ritesh.cashiro.data.database.entity.TransactionType
 import java.time.LocalDateTime
 import kotlinx.coroutines.flow.Flow
 
+/** A note and amount from one spend, used to describe a merchant to the categorizer. */
+data class SpendSample(
+    @ColumnInfo(name = "description") val description: String?,
+    @ColumnInfo(name = "amount") val amount: java.math.BigDecimal
+)
+
 @Dao
 interface TransactionDao {
 
@@ -173,6 +179,17 @@ interface TransactionDao {
         """
     )
     suspend fun getUncategorizedSpendMerchants(): List<String>
+
+    /** Notes and amounts of this merchant's uncategorized spends (newest first), as AI evidence. */
+    @Query(
+        """
+        SELECT description, amount FROM transactions
+        WHERE is_deleted = 0 AND merchant_name = :merchantName AND category = 'Miscellaneous'
+          AND transaction_type IN ('EXPENSE', 'CREDIT')
+        ORDER BY date_time DESC LIMIT 20
+        """
+    )
+    suspend fun getUncategorizedSpendSamples(merchantName: String): List<SpendSample>
 
     /** Distinct subcategories (null included) on this merchant's uncategorized spends. */
     @Query(

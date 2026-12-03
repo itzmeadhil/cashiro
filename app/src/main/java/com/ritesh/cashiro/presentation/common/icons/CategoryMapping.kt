@@ -66,6 +66,23 @@ object CategoryMapping {
         "starbucks",
         "haldiram",
         "barbeque",
+        // Common Indian food and drink words, often all a UPI note says.
+        "tea",
+        "chai",
+        "coffee",
+        "snacks",
+        "vada",
+        "vadai",
+        "idli",
+        "dosa",
+        "biryani",
+        "parotta",
+        "bakery",
+        "sweets",
+        "juice",
+        "meals",
+        "tiffin",
+        "canteen",
 
         //Thailand
         "foodpanda thailand",
@@ -1123,6 +1140,24 @@ object CategoryMapping {
             }
         }
         return "Miscellaneous"
+    }
+
+    // Personal titles at the start of a payee name mark a payment to a person.
+    private val PERSON_TITLE = Regex("""^(mr|mrs|ms|miss|dr|shri|sri|smt)\.?\s""", RegexOption.IGNORE_CASE)
+
+    /** True when the payee name starts with a personal title (MR, MRS, DR, SHRI, ...). */
+    fun looksLikePerson(name: String): Boolean = PERSON_TITLE.containsMatchIn(name.trim())
+
+    /**
+     * Category from a payment note the payer wrote (e.g. "TEA", "PETROL"), or null.
+     * Also tries the note with spaces removed: bank statements wrap long text by inserting
+     * spaces, so "PETROL" can arrive as "PETRO L".
+     */
+    fun getCategoryFromNote(note: String?): String? {
+        if (note.isNullOrBlank()) return null
+        return sequenceOf(note, note.replace(" ", ""))
+            .map { getCategory(it) }
+            .firstOrNull { it != "Miscellaneous" }
     }
 
     // UPI ID: <handle>@<psp>. The trailing \b + lookahead rejects email domains like "x@bank.com".

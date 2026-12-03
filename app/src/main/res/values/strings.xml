@@ -1340,4 +1340,14 @@
         <item quantity="other">Delete %1$d records?</item>
     </plurals>
 
+    <!-- On-device AI categorization (Settings) -->
+    <string name="ai_categorize_title">Categorize with AI</string>
+    <string name="ai_categorize_subtitle_idle">Sort Miscellaneous spends by merchant, on this device</string>
+    <string name="ai_categorize_subtitle_queued">Starting…</string>
+    <string name="ai_categorize_subtitle_running">%1$d of %2$d merchants · %3$d transactions moved</string>
+    <string name="ai_categorize_subtitle_running_merchant">Checking %1$s</string>
+    <string name="ai_categorize_subtitle_done">Done: %1$d of %2$d merchants categorized, %3$d transactions moved</string>
+    <string name="ai_categorize_subtitle_nothing">Nothing left in Miscellaneous to categorize</string>
+    <string name="ai_categorize_subtitle_cancelled">Stopped: %1$d merchants categorized, %2$d transactions moved</string>
+    <string name="ai_categorize_run">Run</string>
 </resources>

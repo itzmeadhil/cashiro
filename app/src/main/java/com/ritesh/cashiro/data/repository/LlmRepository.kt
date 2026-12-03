@@ -200,11 +200,22 @@ class LlmRepository @Inject constructor(
     private fun recentTurns(
         history: List<ChatMessage>,
         currentUserMessage: String
-    ): List<Pair<Boolean, String>> = history
-        .filter { !it.isSystemPrompt }
-        .dropLastWhile { it.isUser && it.message == currentUserMessage }
-        .takeLast(MAX_HISTORY_MESSAGES)
-        .map { it.isUser to it.message }
+    ): List<Pair<Boolean, String>> {
+        val messages = history
+            .filter { !it.isSystemPrompt }
+            .dropLastWhile { it.isUser && it.message == currentUserMessage }
+        // Leave out bare "None" replies and the question before each: the small model copies
+        // them as examples, so one bad answer would repeat for the rest of the chat.
+        return messages
+            .filterIndexed { i, msg ->
+                !isNonAnswer(msg) && !(msg.isUser && messages.getOrNull(i + 1)?.let(::isNonAnswer) == true)
+            }
+            .takeLast(MAX_HISTORY_MESSAGES)
+            .map { it.isUser to it.message }
+    }
+
+    private fun isNonAnswer(message: ChatMessage): Boolean =
+        !message.isUser && message.message.trim().trimEnd('.').equals("none", ignoreCase = true)
     
     private fun buildSystemPrompt(context: ChatContext, currencyCode: String): String {
         val monthSummary = context.monthSummary
@@ -269,8 +280,10 @@ class LlmRepository @Inject constructor(
         val effSymbol = com.ritesh.cashiro.data.currency.model.CurrencySymbols.getSymbol(currencyCode)
 
         return """
-You are Cashiro AI, a concise financial assistant. Answer only from the data below. Never guess or invent numbers.
-Reply only to the latest User message; do not repeat earlier answers.
+You are Cashiro AI, a friendly and concise financial assistant.
+For questions about the user's money, answer only from the data below and never guess or invent numbers; if the data does not contain the answer, say so in a short sentence.
+For greetings, thanks or small talk, reply naturally in one short sentence and offer to help with their finances.
+Reply only to the latest User message; do not repeat earlier answers. Never reply with a bare "None".
 
 DATA (as of ${context.currentDate}):
 This month: spent ${CurrencyFormatter.formatCurrency(monthSummary.totalExpense, currencyCode)}, income ${CurrencyFormatter.formatCurrency(monthSummary.totalIncome, currencyCode)}, ${monthSummary.transactionCount} transactions, daily avg ${CurrencyFormatter.formatCurrency(stats.avgDailySpending, currencyCode)}

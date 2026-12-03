@@ -427,6 +427,8 @@ class AddTransactionUseCaseTest {
         ) = Unit
         override suspend fun getUncategorizedSpendMerchants(): List<String> = emptyList()
         override suspend fun getUncategorizedSpendSubcategories(merchantName: String): List<String?> = emptyList()
+        override suspend fun getUncategorizedSpendSamples(merchantName: String) =
+            emptyList<com.ritesh.cashiro.data.database.dao.SpendSample>()
         override suspend fun recategorizeUncategorizedSpends(
             merchantName: String, oldSubcategory: String?, newCategory: String, newSubcategory: String?
         ): Int = 0
