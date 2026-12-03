@@ -157,6 +157,48 @@ interface TransactionDao {
     @Query("UPDATE transactions SET category = :newCategory WHERE merchant_name = :merchantName")
     suspend fun updateCategoryForMerchant(merchantName: String, newCategory: String)
 
+    /**
+     * Merchants of uncategorized (Miscellaneous) spends with no saved merchant mapping,
+     * most frequent first. Candidates for on-device AI categorization.
+     */
+    @Query(
+        """
+        SELECT merchant_name FROM transactions
+        WHERE is_deleted = 0 AND category = 'Miscellaneous'
+          AND transaction_type IN ('EXPENSE', 'CREDIT')
+          AND TRIM(merchant_name) != '' AND merchant_name != 'Unknown'
+          AND merchant_name NOT IN (SELECT merchant_name FROM merchant_mappings)
+        GROUP BY merchant_name
+        ORDER BY COUNT(*) DESC
+        """
+    )
+    suspend fun getUncategorizedSpendMerchants(): List<String>
+
+    /** Distinct subcategories (null included) on this merchant's uncategorized spends. */
+    @Query(
+        """
+        SELECT DISTINCT subcategory FROM transactions
+        WHERE is_deleted = 0 AND merchant_name = :merchantName AND category = 'Miscellaneous'
+          AND transaction_type IN ('EXPENSE', 'CREDIT')
+        """
+    )
+    suspend fun getUncategorizedSpendSubcategories(merchantName: String): List<String?>
+
+    /** Moves this merchant's uncategorized spends with [oldSubcategory] (null-safe) to a new category. */
+    @Query(
+        """
+        UPDATE transactions SET category = :newCategory, subcategory = :newSubcategory
+        WHERE is_deleted = 0 AND merchant_name = :merchantName AND category = 'Miscellaneous'
+          AND transaction_type IN ('EXPENSE', 'CREDIT') AND subcategory IS :oldSubcategory
+        """
+    )
+    suspend fun recategorizeUncategorizedSpends(
+        merchantName: String,
+        oldSubcategory: String?,
+        newCategory: String,
+        newSubcategory: String?
+    ): Int
+
     /** Updates category and subcategory for all non-deleted transactions whose merchant name CONTAINS the keyword */
     @Query("UPDATE transactions SET category = :newCategory, subcategory = :newSubcategory WHERE is_deleted = 0 AND merchant_name LIKE '%' || :merchantName || '%'")
     suspend fun updateCategoryAndSubcategoryForMerchantContains(merchantName: String, newCategory: String, newSubcategory: String?)

@@ -245,6 +245,21 @@ class TransactionRepository @Inject constructor(
         transactionDao.updateCategoryForMerchant(merchantName, newCategory)
     }
 
+    suspend fun getUncategorizedSpendMerchants(): List<String> =
+        transactionDao.getUncategorizedSpendMerchants()
+
+    suspend fun getUncategorizedSpendSubcategories(merchantName: String): List<String?> =
+        transactionDao.getUncategorizedSpendSubcategories(merchantName)
+
+    suspend fun recategorizeUncategorizedSpends(
+        merchantName: String,
+        oldSubcategory: String?,
+        newCategory: String,
+        newSubcategory: String?
+    ): Int = transactionDao.recategorizeUncategorizedSpends(
+        merchantName, oldSubcategory, newCategory, newSubcategory
+    )
+
     suspend fun updateCategoryAndSubcategoryForMerchantContains(merchantName: String, newCategory: String, newSubcategory: String?) {
         transactionDao.updateCategoryAndSubcategoryForMerchantContains(merchantName, newCategory, newSubcategory)
     }

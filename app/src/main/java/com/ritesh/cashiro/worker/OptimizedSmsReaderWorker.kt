@@ -288,6 +288,9 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
                 )
             )
 
+            // On-device AI pass for merchants still in Miscellaneous (no-op without the model).
+            MerchantCategorizationWorker.enqueue(applicationContext)
+
             Result.success()
         } catch (e: Exception) {
             Log.e(TAG, "Error in optimized SMS parsing work", e)

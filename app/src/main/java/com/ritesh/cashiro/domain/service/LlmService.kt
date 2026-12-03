@@ -9,5 +9,12 @@ interface LlmService {
     suspend fun reset()
     /** Resets the conversation history without unloading the model engine. */
     suspend fun resetConversation()
+
+    /**
+     * Runs [prompt] in a fresh conversation and returns the full reply. Serialized with chat
+     * generation, and leaves a clean conversation behind so chat history is not affected.
+     * Failures are returned, never routed to the crash screen.
+     */
+    suspend fun generateOneShot(prompt: String): Result<String>
     fun isInitialized(): Boolean
 }

@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -44,6 +46,10 @@ class LiteRtLmServiceImpl(
     private var engine: Engine? = null
     private var conversation: Conversation? = null
 
+    // Serializes everything that touches [conversation]: a chat stream and a background
+    // one-shot must never close or reuse each other's conversation mid-generation.
+    private val generationLock = Mutex()
+
     /** Returns true once [initialize] has successfully loaded the model. */
     override fun isInitialized(): Boolean = engine != null
 
@@ -53,10 +59,14 @@ class LiteRtLmServiceImpl(
      *
      * GPU (OpenCL) is attempted first; falls back silently to CPU on failure.
      */
-    override suspend fun initialize(modelPath: String): Result<Unit> = withContext(Dispatchers.IO) {
+    // Locked so chat and the background categorizer can't load the ~1.5 GB model twice.
+    override suspend fun initialize(modelPath: String): Result<Unit> =
+        withContext(Dispatchers.IO) { generationLock.withLock { initializeLocked(modelPath) } }
+
+    private fun initializeLocked(modelPath: String): Result<Unit> {
         if (engine != null) {
             Log.d(TAG, "Already initialized — skipping.")
-            return@withContext Result.success(Unit)
+            return Result.success(Unit)
         }
 
         val cacheDir = File(context.cacheDir, "litert_lm_cache").also { it.mkdirs() }
@@ -84,7 +94,7 @@ class LiteRtLmServiceImpl(
 
                 conversation = engine!!.createConversation(buildConversationConfig())
                 Log.d(TAG, "Conversation session created.")
-                return@withContext Result.success(Unit)
+                return Result.success(Unit)
             } catch (t: Throwable) {
                 // Must catch Throwable, not Exception: native/JNI failures surface as
                 // UnsatisfiedLinkError (System.loadLibrary), ExceptionInInitializerError
@@ -100,7 +110,7 @@ class LiteRtLmServiceImpl(
         }
 
         Log.e(TAG, "All backends failed to initialize LiteRT-LM engine", lastException)
-        Result.failure(lastException ?: Exception("All backends failed"))
+        return Result.failure(lastException ?: Exception("All backends failed"))
     }
 
     /**
@@ -130,6 +140,39 @@ class LiteRtLmServiceImpl(
      * [Content.Text] parts and join them into a single string per emission.
      */
     override fun generateResponseStream(prompt: String): Flow<String> = flow {
+        generationLock.withLock { emitResponse(prompt) }
+    }.catch { e ->
+        if (e is kotlinx.coroutines.CancellationException) throw e
+        Log.e(TAG, "Fatal error in LiteRT-LM stream", e)
+        // Route unhandled native/JNI flow exceptions to our crash screen
+        com.ritesh.cashiro.utils.CrashHandler.triggerCrash(context, e)
+        throw e // Re-throw to cancel the flow
+    }.flowOn(Dispatchers.IO)
+
+    override suspend fun generateOneShot(prompt: String): Result<String> = withContext(Dispatchers.IO) {
+        generationLock.withLock {
+            try {
+                replaceConversation()
+                val sb = StringBuilder()
+                flow { emitResponse(prompt) }.collect { sb.append(it) }
+                Result.success(sb.toString())
+            } catch (t: Throwable) {
+                if (t is kotlinx.coroutines.CancellationException) throw t
+                Log.w(TAG, "One-shot generation failed: ${t.message}")
+                Result.failure(t)
+            } finally {
+                // Never leave this prompt in the KV-cache for the next chat turn.
+                try { replaceConversation() } catch (_: Throwable) { }
+            }
+        }
+    }
+
+    private fun replaceConversation() {
+        try { conversation?.close() } catch (_: Exception) { }
+        conversation = engine?.createConversation(buildConversationConfig())
+    }
+
+    private suspend fun kotlinx.coroutines.flow.FlowCollector<String>.emitResponse(prompt: String) {
         val conv = conversation
             ?: throw IllegalStateException("LiteRT-LM not initialized. Call initialize() first.")
 
@@ -145,13 +188,7 @@ class LiteRtLmServiceImpl(
             .collect { textChunk ->
                 if (textChunk.isNotEmpty()) emit(textChunk)
             }
-    }.catch { e ->
-        if (e is kotlinx.coroutines.CancellationException) throw e
-        Log.e(TAG, "Fatal error in LiteRT-LM stream", e)
-        // Route unhandled native/JNI flow exceptions to our crash screen
-        com.ritesh.cashiro.utils.CrashHandler.triggerCrash(context, e)
-        throw e // Re-throw to cancel the flow
-    }.flowOn(Dispatchers.IO)
+    }
 
     /**
      * Resets the active conversation session WITHOUT unloading the engine.
@@ -159,8 +196,7 @@ class LiteRtLmServiceImpl(
      */
     override suspend fun resetConversation(): Unit = withContext(Dispatchers.IO) {
         Log.d(TAG, "Resetting conversation (keeping engine loaded).")
-        try { conversation?.close() } catch (_: Exception) { }
-        conversation = engine?.createConversation(buildConversationConfig())
+        generationLock.withLock { replaceConversation() }
         Log.d(TAG, "Conversation reset. New session ready.")
     }
 
@@ -170,10 +206,12 @@ class LiteRtLmServiceImpl(
      */
     override suspend fun reset() = withContext(Dispatchers.IO) {
         Log.d(TAG, "Resetting LiteRT-LM engine.")
-        try { conversation?.close() } catch (_: Exception) { }
-        conversation = null
-        try { engine?.close() } catch (_: Exception) { }
-        engine = null
+        generationLock.withLock {
+            try { conversation?.close() } catch (_: Exception) { }
+            conversation = null
+            try { engine?.close() } catch (_: Exception) { }
+            engine = null
+        }
     }
 
     // ──────────────────────────────────────────────────────────────────

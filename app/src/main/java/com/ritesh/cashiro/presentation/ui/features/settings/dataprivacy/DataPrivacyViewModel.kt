@@ -588,6 +588,11 @@ class DataPrivacyViewModel @Inject constructor(
                     }
                 }
 
+                // On-device AI pass for merchants still in Miscellaneous (no-op without the model).
+                if (importedCount > 0) {
+                    com.ritesh.cashiro.worker.MerchantCategorizationWorker.enqueue(context)
+                }
+
                 _uiState.update {
                     it.copy(
                         isPdfProcessing = false,

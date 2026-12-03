@@ -425,6 +425,11 @@ class AddTransactionUseCaseTest {
         override suspend fun updateCategoryAndSubcategoryForMerchantContains(
             merchantName: String, newCategory: String, newSubcategory: String?
         ) = Unit
+        override suspend fun getUncategorizedSpendMerchants(): List<String> = emptyList()
+        override suspend fun getUncategorizedSpendSubcategories(merchantName: String): List<String?> = emptyList()
+        override suspend fun recategorizeUncategorizedSpends(
+            merchantName: String, oldSubcategory: String?, newCategory: String, newSubcategory: String?
+        ): Int = 0
         override suspend fun getTransactionCountForMerchant(merchantName: String, excludeId: Long): Int = 0
         override suspend fun getTransactionsByMerchantContains(
             merchantName: String, excludeId: Long
