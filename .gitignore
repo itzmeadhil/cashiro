@@ -65,3 +65,4 @@ release.properties
 *.pem
 
 deploy.sh
+.omniroute-data/
