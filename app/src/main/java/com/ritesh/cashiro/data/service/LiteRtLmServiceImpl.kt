@@ -4,6 +4,8 @@ import android.content.Context
 import android.util.Log
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Content
+import com.google.ai.edge.litertlm.Contents
+import com.google.ai.edge.litertlm.Message
 import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
@@ -142,7 +144,23 @@ class LiteRtLmServiceImpl(
      */
     override fun generateResponseStream(prompt: String): Flow<String> = flow {
         generationLock.withLock { emitResponse(prompt) }
-    }.catch { e ->
+    }.routeErrorsToCrashScreen()
+
+    override fun generateChatStream(
+        systemPrompt: String,
+        history: List<Pair<Boolean, String>>,
+        message: String
+    ): Flow<String> = flow {
+        generationLock.withLock {
+            val turns = history.map { (isUser, text) ->
+                if (isUser) Message.user(text) else Message.model(text)
+            }
+            replaceConversation(Contents.of(systemPrompt), turns)
+            emitResponse(message)
+        }
+    }.routeErrorsToCrashScreen()
+
+    private fun Flow<String>.routeErrorsToCrashScreen(): Flow<String> = catch { e ->
         if (e is kotlinx.coroutines.CancellationException) throw e
         Log.e(TAG, "Fatal error in LiteRT-LM stream", e)
         // Route unhandled native/JNI flow exceptions to our crash screen
@@ -168,16 +186,20 @@ class LiteRtLmServiceImpl(
         }
     }
 
-    private fun replaceConversation() {
+    private fun replaceConversation(
+        systemInstruction: Contents? = null,
+        initialMessages: List<Message> = emptyList()
+    ) {
         try { conversation?.close() } catch (_: Exception) { }
-        conversation = engine?.createConversation(buildConversationConfig())
+        conversation = engine?.createConversation(buildConversationConfig(systemInstruction, initialMessages))
     }
 
     private suspend fun kotlinx.coroutines.flow.FlowCollector<String>.emitResponse(prompt: String) {
         val conv = conversation
             ?: throw IllegalStateException("LiteRT-LM not initialized. Call initialize() first.")
 
-        Log.d(TAG, "Sending message (first 80 chars): ${prompt.take(80)}…")
+        // Length only: the prompt carries the user's financial data.
+        Log.d(TAG, "Sending message (${prompt.length} chars)")
 
         conv.sendMessageAsync(prompt)
             .map { message ->
@@ -239,7 +261,10 @@ class LiteRtLmServiceImpl(
      *
      * Note: [SamplerConfig] takes [Double] parameters (not Float).
      */
-    private fun buildConversationConfig(): ConversationConfig {
+    private fun buildConversationConfig(
+        systemInstruction: Contents? = null,
+        initialMessages: List<Message> = emptyList()
+    ): ConversationConfig {
         val sampler = SamplerConfig(
             topK = 10,
             topP = 0.95,
@@ -248,6 +273,8 @@ class LiteRtLmServiceImpl(
         // Thinking off: Qwen3 would otherwise spend tokens on hidden reasoning before each
         // reply, which is slow on-device and unnecessary for short finance answers.
         return ConversationConfig(
+            systemInstruction = systemInstruction,
+            initialMessages = initialMessages,
             samplerConfig = sampler,
             thinkingConfig = ThinkingConfig(enableThinking = false)
         )

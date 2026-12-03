@@ -371,7 +371,7 @@ class SettingsViewModel @Inject constructor(
 
             // Create download request
             val request = DownloadManager.Request(Constants.ModelDownload.MODEL_URL.toUri())
-                .setTitle("Qwen 2.5 Chat Model")
+                .setTitle("Qwen 3 Chat Model")
                 .setDescription("Downloading AI chat assistant for Cashiro")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setDestinationInExternalFilesDir(

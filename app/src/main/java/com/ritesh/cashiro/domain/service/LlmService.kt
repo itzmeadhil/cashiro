@@ -6,6 +6,17 @@ interface LlmService {
     suspend fun initialize(modelPath: String): Result<Unit>
     suspend fun generateResponse(prompt: String): Result<String>
     fun generateResponseStream(prompt: String): Flow<String>
+
+    /**
+     * Streams a chat reply in a fresh conversation built from real turns: [systemPrompt] as
+     * the system instruction, [history] (isUser to text, oldest first) as prior turns, then
+     * [message] as the new user turn.
+     */
+    fun generateChatStream(
+        systemPrompt: String,
+        history: List<Pair<Boolean, String>>,
+        message: String
+    ): Flow<String>
     suspend fun reset()
     /** Resets the conversation history without unloading the model engine. */
     suspend fun resetConversation()

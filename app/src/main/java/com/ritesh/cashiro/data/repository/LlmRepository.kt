@@ -18,6 +18,9 @@ import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** Prior chat messages sent with each prompt (3 user/assistant exchanges). */
+private const val MAX_HISTORY_MESSAGES = 6
+
 @Singleton
 class LlmRepository @Inject constructor(
     private val llmService: LlmService,
@@ -121,15 +124,12 @@ class LlmRepository @Inject constructor(
                 sessionId = sessionId
             )
             chatDao.insertMessage(userChatMessage)
-            Log.d("LlmRepository", "User message saved: ${userMessage.take(50)}")
+            Log.d("LlmRepository", "User message saved (${userMessage.length} chars)")
         }
 
-        // Build the full prompt context from scratch on every turn:
-        //   [dynamic system prompt] + [recent chat history from DB] + [current user message]
-        //
-        // We ALWAYS reset the Conversation before sending so the model never sees
-        // history duplicated — the reset wipes the internal KV-cache, then we
-        // re-supply the history ourselves through the single combined prompt string.
+        // Rebuild the context from scratch on every turn as real chat turns:
+        //   system instruction = live financial data, then recent history, then this message.
+        // A fresh conversation per turn means the model never sees history duplicated.
         val chatContext = aiContextRepository.getChatContext()
         val currencyCode = currencyRepository.effectiveBaseCurrencyCode.first()
         val systemPrompt = buildSystemPrompt(chatContext, currencyCode)
@@ -137,20 +137,16 @@ class LlmRepository @Inject constructor(
 
         // Fetch the DB history (now includes the user message we just saved)
         val history = chatDao.getAllMessagesForContext(sessionId)
-        val fullPrompt = buildFullPrompt(systemPrompt, history, userMessage)
+        val turns = recentTurns(history, userMessage)
+        val promptChars = systemPrompt.length + turns.sumOf { it.second.length } + userMessage.length
 
         Log.d("LlmRepository", "=== SENDING TO LLM ===")
-        Log.d("LlmRepository", "Prompt length: ${fullPrompt.length} chars (~${fullPrompt.length / 4} tokens)")
-        Log.d("LlmRepository", fullPrompt.take(300))
-
-        // Reset the Conversation (wipes KV-cache) then send the full combined prompt.
-        // This prevents history duplication that caused hallucination loops.
-        llmService.resetConversation()
+        Log.d("LlmRepository", "Prompt length: $promptChars chars (~${promptChars / 4} tokens), ${turns.size} prior turns")
 
         val responseBuilder = StringBuilder()
 
         try {
-            llmService.generateResponseStream(fullPrompt)
+            llmService.generateChatStream(systemPrompt, turns, userMessage)
                 .collect { partialResponse ->
                     responseBuilder.append(partialResponse)
                     emit(partialResponse)
@@ -165,7 +161,7 @@ class LlmRepository @Inject constructor(
                         sessionId = sessionId
                     )
                     chatDao.insertMessage(aiMessage)
-                    Log.d("LlmRepository", "AI response saved: ${finalResponse.take(50)}")
+                    Log.d("LlmRepository", "AI response saved (${finalResponse.length} chars)")
                 }
             }
         }
@@ -195,43 +191,20 @@ class LlmRepository @Inject constructor(
     suspend fun getMessageCountForSession(sessionId: String): Int = chatDao.getMessageCountForSession(sessionId)
 
     /**
-     * Assembles the full prompt string sent to the model on every turn:
-     *   [system prompt]
-     *   [chat history turns (oldest first)]
-     *   User: [current message]
-     *   Assistant:
-     *
-     * The history already contains the current user message (saved before this call),
-     * so we skip re-appending it and instead rely on the "User:" prefix added at the end.
+     * Prior chat turns (isUser to text, oldest first) to send with [currentUserMessage].
+     * The history already contains the current message (saved before this call), so it is
+     * dropped here and sent as the new turn. Only the most recent turns are kept: the
+     * financial data already fills much of the 4096-token window, and a long transcript
+     * makes the small on-device model repeat earlier answers.
      */
-    private fun buildFullPrompt(
-        systemPrompt: String,
+    private fun recentTurns(
         history: List<ChatMessage>,
         currentUserMessage: String
-    ): String {
-        val sb = StringBuilder()
-        sb.append(systemPrompt)
-        sb.append("\n\n")
-
-        // Add prior turns (exclude system-prompt DB rows and the last user message,
-        // which we will re-append with the "User:" prefix below)
-        val priorTurns = history
-            .filter { !it.isSystemPrompt }
-            .dropLastWhile { it.isUser && it.message == currentUserMessage }
-
-        priorTurns.forEach { msg ->
-            if (msg.isUser) {
-                sb.append("User: ${msg.message}\n")
-            } else {
-                sb.append("Assistant: ${msg.message}\n")
-            }
-        }
-
-        sb.append("User: $currentUserMessage\n")
-        sb.append("Assistant:")
-
-        return sb.toString()
-    }
+    ): List<Pair<Boolean, String>> = history
+        .filter { !it.isSystemPrompt }
+        .dropLastWhile { it.isUser && it.message == currentUserMessage }
+        .takeLast(MAX_HISTORY_MESSAGES)
+        .map { it.isUser to it.message }
     
     private fun buildSystemPrompt(context: ChatContext, currencyCode: String): String {
         val monthSummary = context.monthSummary
@@ -297,6 +270,7 @@ class LlmRepository @Inject constructor(
 
         return """
 You are Cashiro AI, a concise financial assistant. Answer only from the data below. Never guess or invent numbers.
+Reply only to the latest User message; do not repeat earlier answers.
 
 DATA (as of ${context.currentDate}):
 This month: spent ${CurrencyFormatter.formatCurrency(monthSummary.totalExpense, currencyCode)}, income ${CurrencyFormatter.formatCurrency(monthSummary.totalIncome, currencyCode)}, ${monthSummary.transactionCount} transactions, daily avg ${CurrencyFormatter.formatCurrency(stats.avgDailySpending, currencyCode)}
