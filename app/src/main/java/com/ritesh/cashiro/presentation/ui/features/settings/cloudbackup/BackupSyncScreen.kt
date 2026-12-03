@@ -42,7 +42,9 @@ import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -106,6 +108,7 @@ import com.ritesh.cashiro.presentation.effects.overScrollVertical
 import com.ritesh.cashiro.presentation.ui.components.CashiroCheckbox
 import com.ritesh.cashiro.presentation.ui.components.CustomTitleTopAppBar
 import com.ritesh.cashiro.presentation.ui.components.AccountSelectionSheet
+import com.ritesh.cashiro.presentation.ui.components.BankSelectionSheet
 import com.ritesh.cashiro.presentation.ui.components.DeleteCloudSnapshotDialog
 import com.ritesh.cashiro.presentation.ui.components.GenericTypeSwitcher
 import com.ritesh.cashiro.presentation.ui.components.ListItem
@@ -145,6 +148,10 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+// Banks with a statement parser wired into DataPrivacyViewModel. Extend this list
+// when a parser and a sample statement for another bank are available.
+private val SUPPORTED_STATEMENT_BANKS = listOf("Canara Bank")
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalHazeApi::class)
 @Composable
 fun BackupSyncScreen(
@@ -175,8 +182,26 @@ fun BackupSyncScreen(
     var restorePassphraseInput by remember { mutableStateOf("") }
     var snapshotToDelete by remember { mutableStateOf<CloudFileInfo?>(null) }
     var showExportDialog by remember { mutableStateOf(false) }
-    var showBankStatementImportDialog by remember { mutableStateOf(false) }
+    var showBankSelectionDialog by remember { mutableStateOf(false) }
+    var showBankAccountSelectionDialog by remember { mutableStateOf(false) }
+    var showNoBankAccountDialog by remember { mutableStateOf(false) }
+    var selectedStatementBank by remember { mutableStateOf<String?>(null) }
     var selectedStatementAccountLast4 by remember { mutableStateOf<String?>(null) }
+    var createAccountFromStatement by remember { mutableStateOf(false) }
+
+    val statementAccounts = remember(dataPrivacyUiState.pdfImportAccounts) {
+        dataPrivacyUiState.pdfImportAccounts.filterNot { it.isWallet }
+    }
+    val statementBankNames = remember(statementAccounts) {
+        (SUPPORTED_STATEMENT_BANKS + statementAccounts.map { it.bankName })
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .sorted()
+    }
+    val statementBankAccountCounts = remember(statementAccounts) {
+        statementAccounts.groupingBy { it.bankName }.eachCount()
+    }
 
     // File launchers for Data Management
     val exportLauncher = rememberLauncherForActivityResult(
@@ -357,8 +382,7 @@ fun BackupSyncScreen(
                     onIndexChange = { selectedTab = it },
                     options = listOf(
                         stringResource(R.string.backup_tab),
-                        stringResource(R.string.restore),
-                        stringResource(R.string.import_bank_statements)
+                        stringResource(R.string.restore)
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -914,6 +938,76 @@ fun BackupSyncScreen(
                             padding = PaddingValues(0.dp)
                         )
 
+                        // Import PDF Statement (GPay/PhonePe)
+                        ListItem(
+                            headline = { Text(stringResource(R.string.import_pdf_statement)) },
+                            supporting = { Text(stringResource(R.string.import_pdf_statement_sub)) },
+                            leading = {
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .background(orange_light, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PictureAsPdf,
+                                        contentDescription = null,
+                                        tint = orange_dark
+                                    )
+                                }
+                            },
+                            trailing = {
+                                Icon(
+                                    Icons.Rounded.ChevronRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            },
+                            onClick = {
+                                selectedStatementAccountLast4 = null
+                                selectedStatementBank = null
+                                createAccountFromStatement = false
+                                pdfImportLauncher.launch("application/pdf")
+                            },
+                            shape = ListItemPosition.Middle.toShape(),
+                            padding = PaddingValues(0.dp)
+                        )
+
+                        // Import Bank Statements (account selection first)
+                        ListItem(
+                            headline = { Text(stringResource(R.string.import_bank_statements)) },
+                            supporting = { Text(stringResource(R.string.import_bank_statements_sub)) },
+                            leading = {
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .background(orange_light, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AccountBalance,
+                                        contentDescription = null,
+                                        tint = orange_dark
+                                    )
+                                }
+                            },
+                            trailing = {
+                                Icon(
+                                    Icons.Rounded.ChevronRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            },
+                            onClick = {
+                                selectedStatementBank = null
+                                selectedStatementAccountLast4 = null
+                                createAccountFromStatement = false
+                                showBankSelectionDialog = true
+                            },
+                            shape = ListItemPosition.Middle.toShape(),
+                            padding = PaddingValues(0.dp)
+                        )
+
                         // Import from Cashew
                         ListItem(
                             headline = { Text(stringResource(R.string.import_cashew_backup)) },
@@ -946,123 +1040,6 @@ fun BackupSyncScreen(
                     }
                     }
 
-                    if (tab == 2) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(Spacing.md)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.select_bank_account),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = stringResource(R.string.select_bank_account_sub),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-
-                            if (dataPrivacyUiState.pdfImportAccounts.isEmpty()) {
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    shape = MaterialTheme.shapes.large
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.no_bank_accounts_found),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        modifier = Modifier.padding(Spacing.md),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            } else {
-                                Column(verticalArrangement = Arrangement.spacedBy(1.5.dp)) {
-                                    dataPrivacyUiState.pdfImportAccounts.forEachIndexed { index, account ->
-                                        val isSelected = selectedStatementAccountLast4 == account.accountLast4
-                                        val pos = when {
-                                            dataPrivacyUiState.pdfImportAccounts.size == 1 -> ListItemPosition.Single
-                                            index == 0 -> ListItemPosition.Top
-                                            index == dataPrivacyUiState.pdfImportAccounts.lastIndex -> ListItemPosition.Bottom
-                                            else -> ListItemPosition.Middle
-                                        }
-                                        ListItem(
-                                            headline = { Text("${account.bankName} ••${account.accountLast4}") },
-                                            supporting = { Text(if (isSelected) "Selected for import" else "Tap to select") },
-                                            leading = {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(48.dp)
-                                                        .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant, CircleShape),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.AccountBalance,
-                                                        contentDescription = null,
-                                                        tint = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                }
-                                            },
-                                            trailing = {
-                                                RadioButton(selected = isSelected, onClick = null)
-                                            },
-                                            onClick = { selectedStatementAccountLast4 = account.accountLast4 },
-                                            shape = pos.toShape(),
-                                            padding = PaddingValues(0.dp)
-                                        )
-                                    }
-                                }
-                            }
-
-                            Button(
-                                onClick = { pdfImportLauncher.launch("application/pdf") },
-                                modifier = Modifier.fillMaxWidth(),
-                                shapes = ButtonDefaults.shapes()
-                            ) {
-                                Text(stringResource(R.string.import_bank_statements))
-                            }
-
-                            if (selectedStatementAccountLast4 != null) {
-                                TextButton(
-                                    onClick = { selectedStatementAccountLast4 = null },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(stringResource(R.string.continue_without_account))
-                                }
-                            }
-
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
-                                shape = MaterialTheme.shapes.large,
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(Spacing.md),
-                                    verticalAlignment = Alignment.Top,
-                                    horizontalArrangement = Arrangement.spacedBy(Spacing.md)
-                                ) {
-                                    Icon(
-                                        imageVector = Iconax.Information,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onErrorContainer,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                                        Text(
-                                            text = stringResource(R.string.pdf_support_warning_title),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onErrorContainer,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.pdf_support_warning_sub),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onErrorContainer.copy(0.8f)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
 
                 Spacer(modifier = Modifier.size(Spacing.xl))
@@ -1476,6 +1453,156 @@ fun BackupSyncScreen(
         )
     }
 
+    // Bank statement import: pick the bank first, then the account under it
+    if (showBankSelectionDialog) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showBankSelectionDialog = false },
+            sheetState = sheetState,
+            dragHandle = { BottomSheetDefaults.DragHandle() }
+        ) {
+            BankSelectionSheet(
+                banks = statementBankNames,
+                title = stringResource(R.string.select_statement_bank_title),
+                subtitle = stringResource(R.string.select_statement_bank_sub),
+                accountCounts = statementBankAccountCounts,
+                onBankSelected = { bank ->
+                    selectedStatementBank = bank
+                    selectedStatementAccountLast4 = null
+                    createAccountFromStatement = false
+                    showBankSelectionDialog = false
+                    val accountsForBank = statementAccounts
+                        .filter { it.bankName.equals(bank, ignoreCase = true) }
+                    if (accountsForBank.isEmpty()) {
+                        showNoBankAccountDialog = true
+                    } else {
+                        showBankAccountSelectionDialog = true
+                    }
+                }
+            )
+        }
+    }
+
+    // Accounts already added under the selected bank
+    if (showBankAccountSelectionDialog) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showBankAccountSelectionDialog = false },
+            sheetState = sheetState,
+            dragHandle = { BottomSheetDefaults.DragHandle() }
+        ) {
+            AccountSelectionSheet(
+                accounts = statementAccounts.filter {
+                    selectedStatementBank == null || it.bankName.equals(selectedStatementBank, ignoreCase = true)
+                },
+                selectedAccount = null,
+                title = stringResource(R.string.select_bank_account),
+                onAccountSelected = { account ->
+                    selectedStatementAccountLast4 = account?.accountLast4
+                    createAccountFromStatement = false
+                    showBankAccountSelectionDialog = false
+                    pdfImportLauncher.launch("application/pdf")
+                }
+            )
+        }
+    }
+
+    // No account under the selected bank: add one manually or from the statement
+    if (showNoBankAccountDialog) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showNoBankAccountDialog = false },
+            sheetState = sheetState,
+            dragHandle = { BottomSheetDefaults.DragHandle() }
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+            ) {
+                Text(
+                    text = stringResource(
+                        R.string.no_accounts_for_bank_title,
+                        selectedStatementBank ?: ""
+                    ),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = stringResource(R.string.no_accounts_for_bank_desc),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Surface(
+                    onClick = {
+                        showNoBankAccountDialog = false
+                        onNavigateToAccounts()
+                    },
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+                    ) {
+                        Icon(
+                            Icons.Rounded.Add,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Column {
+                            Text(
+                                text = stringResource(R.string.add_account_title),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+                Surface(
+                    onClick = {
+                        showNoBankAccountDialog = false
+                        createAccountFromStatement = true
+                        selectedStatementAccountLast4 = null
+                        pdfImportLauncher.launch("application/pdf")
+                    },
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+                    ) {
+                        Icon(
+                            Icons.Rounded.Description,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Column {
+                            Text(
+                                text = stringResource(R.string.add_account_from_statement),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = stringResource(R.string.add_account_from_statement_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.size(Spacing.lg))
+            }
+        }
+    }
+
     // PDF Processing / Error dialog
     if (dataPrivacyUiState.isPdfProcessing || dataPrivacyUiState.pdfProcessingError != null) {
         PdfProcessingDialog(
@@ -1491,10 +1618,20 @@ fun BackupSyncScreen(
     dataPrivacyUiState.pdfAnalysisResult?.let { result ->
         PdfImportSheet(
             analysisResult = result,
-            onConfirm = { transactionDecisions, accountDecisions -> 
-                dataPrivacyViewModel.confirmPdfImport(accountDecisions, transactionDecisions, selectedStatementAccountLast4)
+            onConfirm = { transactionDecisions, accountDecisions ->
+                dataPrivacyViewModel.confirmPdfImport(
+                    accountDecisions = accountDecisions,
+                    transactionDecisions = transactionDecisions,
+                    preferredAccountLast4 = selectedStatementAccountLast4,
+                    statementBank = selectedStatementBank,
+                    createAccountFromStatement = createAccountFromStatement
+                )
+                createAccountFromStatement = false
             },
-            onDismiss = { dataPrivacyViewModel.dismissPdfImport() }
+            onDismiss = {
+                dataPrivacyViewModel.dismissPdfImport()
+                createAccountFromStatement = false
+            }
         )
     }
 

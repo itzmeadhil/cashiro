@@ -180,25 +180,36 @@ class DataPrivacyViewModel @Inject constructor(
 
     fun selectMainAccount(account: AccountBalanceEntity) {
         viewModelScope.launch {
-            val key = "${account.bankName}_${account.accountLast4}"
-            sharedPrefs.edit { putString("main_account", key) }
-            userPreferencesRepository.updateBaseCurrency(account.currency)
-
-            // Keep the built-in Cash wallet in sync with the main account's currency
-            val cashWallet = accountBalanceRepository.getLatestBalance("Cash", "wallet")
-            if (cashWallet != null && cashWallet.currency != account.currency) {
-                accountBalanceRepository.insertBalance(
-                    cashWallet.copy(
-                        id = 0,
-                        currency = account.currency,
-                        timestamp = LocalDateTime.now(),
-                        sourceType = "MAIN_ACCOUNT_SYNC"
-                    )
-                )
-            }
+            applyMainAccount(account)
             _uiState.update {
                 it.copy(showMainAccountSelection = false, mainAccountSelectionAccounts = emptyList())
             }
+        }
+    }
+
+    private suspend fun applyMainAccount(account: AccountBalanceEntity) {
+        val key = "${account.bankName}_${account.accountLast4}"
+        sharedPrefs.edit { putString("main_account", key) }
+        userPreferencesRepository.updateBaseCurrency(account.currency)
+
+        // Keep the built-in Cash wallet in sync with the main account's currency
+        val cashWallet = accountBalanceRepository.getLatestBalance("Cash", "wallet")
+        if (cashWallet != null && cashWallet.currency != account.currency) {
+            accountBalanceRepository.insertBalance(
+                cashWallet.copy(
+                    id = 0,
+                    currency = account.currency,
+                    timestamp = LocalDateTime.now(),
+                    sourceType = "MAIN_ACCOUNT_SYNC"
+                )
+            )
+        }
+    }
+
+    private fun hasValidMainAccount(accounts: List<AccountBalanceEntity>): Boolean {
+        val mainAccountKey = sharedPrefs.getString("main_account", null)
+        return !mainAccountKey.isNullOrBlank() && accounts.any {
+            "${it.bankName}_${it.accountLast4}" == mainAccountKey
         }
     }
 
@@ -348,22 +359,63 @@ class DataPrivacyViewModel @Inject constructor(
     fun confirmPdfImport(
         accountDecisions: Map<String, AccountImportDecision>,
         transactionDecisions: Map<Int, TransactionImportDecision>,
-        preferredAccountLast4: String? = null
+        preferredAccountLast4: String? = null,
+        statementBank: String? = null,
+        createAccountFromStatement: Boolean = false
     ) {
         val analysis = _uiState.value.pdfAnalysisResult ?: return
         viewModelScope.launch {
             try {
                 _uiState.update { it.copy(isPdfProcessing = true) }
 
+                val accountsBeforeImport = accountBalanceRepository.getAllLatestBalances().first()
+                val selectedBank = statementBank?.trim()?.takeIf { it.isNotBlank() }
+                val bankAccounts = selectedBank?.let { bank ->
+                    accountsBeforeImport.filter { it.bankName.equals(bank, ignoreCase = true) }
+                }.orEmpty()
+                // The user chose "Add account from statement" and no account exists
+                // under the selected bank, so the statement is the source of truth.
+                val mustCreateFromStatement = createAccountFromStatement &&
+                    selectedBank != null && bankAccounts.isEmpty()
+                val statementBalance = analysis.transactionItems
+                    .lastOrNull { it.parsed.balance != null }?.parsed?.balance
+
                 // Resolve/create account for each last4 based on user's decision.
                 val resolvedAccounts = mutableMapOf<String, Pair<String, String>>() // last4 → (bankName, last4)
                 val preferredAccount = preferredAccountLast4?.let { last4 ->
                     _uiState.value.pdfImportAccounts.firstOrNull { it.accountLast4 == last4 }
-                }
+                } ?: if (createAccountFromStatement) bankAccounts.firstOrNull() else null
                 var newAccountsCreated = false
+
+                suspend fun createStatementAccount(bankName: String, last4: String) {
+                    if (accountBalanceRepository.getLatestBalance(bankName, last4) == null) {
+                        accountBalanceRepository.insertBalance(
+                            AccountBalanceEntity(
+                                bankName = bankName,
+                                accountLast4 = last4,
+                                balance = if (mustCreateFromStatement) {
+                                    statementBalance ?: java.math.BigDecimal.ZERO
+                                } else {
+                                    java.math.BigDecimal.ZERO
+                                },
+                                timestamp = LocalDateTime.now(),
+                                sourceType = "PDF_IMPORT",
+                                iconName = "type_finance_bank"
+                            )
+                        )
+                        newAccountsCreated = true
+                    }
+                }
+
                 for (match in analysis.accountMatches) {
                     if (preferredAccount != null) {
                         resolvedAccounts[match.last4] = preferredAccount.bankName to preferredAccount.accountLast4
+                        continue
+                    }
+                    if (mustCreateFromStatement) {
+                        val bankName = selectedBank ?: match.bankNameInPdf
+                        createStatementAccount(bankName, match.last4)
+                        resolvedAccounts[match.last4] = bankName to match.last4
                         continue
                     }
                     val decision = accountDecisions[match.last4] ?: AccountImportDecision.MERGE_WITH_EXISTING
@@ -371,22 +423,50 @@ class DataPrivacyViewModel @Inject constructor(
                         match.existingAccount.bankName to match.last4
                     } else {
                         // Create account for this last4.
-                        val newAccount = AccountBalanceEntity(
-                            bankName = match.bankNameInPdf,
-                            accountLast4 = match.last4,
-                            balance = java.math.BigDecimal.ZERO,
-                            timestamp = LocalDateTime.now(),
-                            sourceType = "PDF_IMPORT",
-                            iconName = "type_finance_bank"
-                        )
-                        val existing = accountBalanceRepository.getLatestBalance(match.bankNameInPdf, match.last4)
-                        if (existing == null) {
-                            accountBalanceRepository.insertBalance(newAccount)
-                            newAccountsCreated = true
-                        }
+                        createStatementAccount(match.bankNameInPdf, match.last4)
                         match.bankNameInPdf to match.last4
                     }
                     resolvedAccounts[match.last4] = accountPair
+                }
+
+                // Some statements mask the account number. If the app has no accounts at
+                // all (e.g. after "Delete All Data") or the user chose to add the account
+                // from this statement, create one so the transactions still belong to it.
+                var fallbackAccount: Pair<String, String>? = null
+                if (resolvedAccounts.isEmpty() && (accountsBeforeImport.isEmpty() || mustCreateFromStatement)) {
+                    val fallbackBank = selectedBank
+                        ?: analysis.transactionItems.firstOrNull()?.parsed?.bankName
+                        ?: "Bank"
+                    val fallbackLast4 = "0000"
+                    fallbackAccount = fallbackBank to fallbackLast4
+                    createStatementAccount(fallbackBank, fallbackLast4)
+                }
+
+                // Promote the statement account to primary. When the account was added
+                // from the statement it always becomes primary; otherwise only when no
+                // valid main account exists.
+                val accountsAfterImport = accountBalanceRepository.getAllLatestBalances().first()
+                val resolvedEntities = resolvedAccounts.values.mapNotNull { (bankName, last4) ->
+                    accountBalanceRepository.getLatestBalance(bankName, last4)
+                }
+                if (mustCreateFromStatement) {
+                    val createdAccount = resolvedEntities.firstOrNull()
+                        ?: fallbackAccount?.let { (bankName, last4) ->
+                            accountBalanceRepository.getLatestBalance(bankName, last4)
+                        }
+                    if (createdAccount != null) {
+                        applyMainAccount(createdAccount)
+                    }
+                } else if (!hasValidMainAccount(accountsAfterImport)) {
+                    val primaryAccount = preferredAccount
+                        ?: fallbackAccount?.let { (bankName, last4) ->
+                            accountBalanceRepository.getLatestBalance(bankName, last4)
+                        }
+                        ?: resolvedEntities.firstOrNull()
+                        ?: accountsAfterImport.firstOrNull()
+                    if (primaryAccount != null) {
+                        applyMainAccount(primaryAccount)
+                    }
                 }
 
                 var importedCount = 0
@@ -406,6 +486,8 @@ class DataPrivacyViewModel @Inject constructor(
                     // Check if already exists (incase another transaction in same PDF has same hash, though unlikely)
                     if (transactionRepository.getTransactionByHash(hash) == null) {
                         val resolved = parsed.accountLast4?.let { resolvedAccounts[it] }
+                            ?: fallbackAccount
+                            ?: preferredAccount?.let { it.bankName to it.accountLast4 }
                         val transaction = TransactionEntity(
                             amount = parsed.amount,
                             merchantName = parsed.merchant ?: "Unknown",

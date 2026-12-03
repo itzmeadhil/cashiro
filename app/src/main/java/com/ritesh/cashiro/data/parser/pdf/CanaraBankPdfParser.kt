@@ -23,44 +23,93 @@ class CanaraBankPdfParser : PdfStatementParser {
     override fun parse(text: String): List<ParsedTransaction> {
         val transactions = mutableListOf<ParsedTransaction>()
         val accountLast4 = extractAccountLast4(text)
-        val lines = text.lines()
-
-        var currentDate: LocalDate? = null
-        val currentParticulars = mutableListOf<String>()
-        var currentAmounts = mutableListOf<BigDecimal>()
-        var currentBalance: BigDecimal? = null
 
         var previousBalance: BigDecimal? = extractOpeningBalance(text)
 
-        fun flush() {
-            val date = currentDate ?: return
-            val particulars = currentParticulars.joinToString(" ").replace(Regex("\\s+"), " ").trim()
-            if (particulars.isBlank() || currentAmounts.isEmpty()) {
-                currentParticulars.clear()
-                currentAmounts.clear()
-                currentBalance = null
-                return
-            }
+        // PDF text usually places part of each row's particulars before its date
+        // line and the rest after it, so buffer both sides of every date anchor.
+        data class Row(
+            val date: LocalDate,
+            val preLines: List<String>,
+            val dateRest: String,
+            var afterLines: List<String> = emptyList()
+        )
 
-            val amount = resolveAmount(currentAmounts, previousBalance, currentBalance) ?: run {
-                previousBalance = currentBalance ?: previousBalance
-                currentParticulars.clear()
-                currentAmounts.clear()
-                currentBalance = null
-                return
+        val rows = mutableListOf<Row>()
+        var current: Row? = null
+        var pendingBetween = mutableListOf<String>()
+        var pendingPre = mutableListOf<String>()
+
+        for (raw in text.lines()) {
+            val trimmed = raw.replace('\u00A0', ' ').trim()
+            if (trimmed.isBlank()) continue
+
+            val lower = trimmed.lowercase()
+            if (lower.startsWith("closing balance")) break
+            if (lower.startsWith("opening balance")) continue
+            if (shouldSkipLine(trimmed)) continue
+
+            val dateMatch = DATE_START_REGEX.find(trimmed)
+            if (dateMatch != null) {
+                val date = parseDate(dateMatch.groupValues[1]) ?: continue
+                current?.let { finished ->
+                    finished.afterLines = pendingBetween.toList()
+                    rows.add(finished)
+                    pendingPre = pendingBetween.toMutableList()
+                }
+                pendingBetween = mutableListOf()
+                current = Row(
+                    date = date,
+                    preLines = pendingPre.toList(),
+                    dateRest = trimmed.removePrefix(dateMatch.value).trim()
+                )
+                pendingPre = mutableListOf()
+            } else if (current != null) {
+                pendingBetween.add(trimmed)
+            } else {
+                pendingPre.add(trimmed)
             }
-            if (amount == BigDecimal.ZERO) {
+        }
+        current?.let { finished ->
+            finished.afterLines = pendingBetween.toList()
+            rows.add(finished)
+        }
+
+        rows.forEachIndexed { index, row ->
+            val dateAmounts = parseAmounts(row.dateRest)
+            val trailingAmounts = if (dateAmounts.isEmpty()) {
+                parseAmounts(row.afterLines.joinToString(" "))
+            } else {
+                emptyList()
+            }
+            val amounts = if (dateAmounts.isNotEmpty()) dateAmounts else trailingAmounts
+            val currentBalance = amounts.lastOrNull()
+
+            val amount = resolveAmount(amounts, previousBalance, currentBalance)
+            if (amount == null || amount == BigDecimal.ZERO) {
                 previousBalance = currentBalance ?: previousBalance
-                currentParticulars.clear()
-                currentAmounts.clear()
-                currentBalance = null
-                return
+                return@forEachIndexed
             }
 
             val type = if (amount < BigDecimal.ZERO) TransactionType.INCOME else TransactionType.EXPENSE
             val absAmount = amount.abs()
-            val time = extractTime(particulars)
-            val dateTime = LocalDateTime.of(date, time ?: LocalTime.NOON)
+
+            // The final row on a page can appear date-first with its narrative
+            // after the date instead of before it.
+            val beforeText = (row.preLines + row.dateRest).joinToString(" ")
+            val afterNarrative = row.afterLines.filterNot { AMOUNT_REGEX.containsMatchIn(it) }
+            val useAfterNarrative = index == rows.lastIndex &&
+                row.dateRest.isBlank() &&
+                !STRUCTURED_NARRATIVE_REGEX.containsMatchIn(beforeText) &&
+                STRUCTURED_NARRATIVE_REGEX.containsMatchIn(afterNarrative.joinToString(" "))
+            val particulars = (
+                if (useAfterNarrative) afterNarrative else row.preLines + row.dateRest
+            ).joinToString(" ")
+                .replace(Regex("\\s+"), " ")
+                .trim()
+
+            val time = extractTime(row.afterLines.joinToString(" ")) ?: extractTime(particulars)
+            val dateTime = LocalDateTime.of(row.date, time ?: LocalTime.NOON)
             val merchant = extractMerchant(particulars)
             val reference = extractReference(particulars)
 
@@ -85,57 +134,14 @@ class CanaraBankPdfParser : PdfStatementParser {
             )
 
             previousBalance = currentBalance ?: previousBalance
-            currentParticulars.clear()
-            currentAmounts.clear()
-            currentBalance = null
         }
-
-        for (raw in lines) {
-            val line = raw.replace('\u00A0', ' ').trimEnd()
-            val trimmed = line.trim()
-            if (trimmed.isBlank()) continue
-            if (shouldSkipLine(trimmed)) continue
-
-            val dateMatch = DATE_START_REGEX.find(trimmed)
-            if (dateMatch != null) {
-                flush()
-                currentDate = parseDate(dateMatch.groupValues[1])
-                val rest = trimmed.removePrefix(dateMatch.value).trim()
-                parseLineContent(rest, currentParticulars, currentAmounts) { currentBalance = it }
-                continue
-            }
-
-            if (currentDate != null) {
-                parseLineContent(trimmed, currentParticulars, currentAmounts) { currentBalance = it }
-            }
-        }
-        flush()
 
         Log.d(TAG, "Canara PDF parsed ${transactions.size} transactions")
         return transactions
     }
 
-    private fun parseLineContent(
-        text: String,
-        particulars: MutableList<String>,
-        amounts: MutableList<BigDecimal>,
-        onBalance: (BigDecimal) -> Unit
-    ) {
-        var remaining = text
-        val amountMatches = AMOUNT_REGEX.findAll(text).toList()
-        if (amountMatches.isNotEmpty()) {
-            amountMatches.forEach { m ->
-                parseAmount(m.groupValues[1])?.let { amounts.add(it) }
-            }
-            remaining = AMOUNT_REGEX.replace(text, " ").replace(Regex("\\s+"), " ").trim()
-            // Last amount on transaction row is usually balance in this format
-            amountMatches.lastOrNull()?.groupValues?.get(1)?.let { parseAmount(it) }?.let(onBalance)
-        }
-
-        if (remaining.isNotBlank() && !shouldSkipLine(remaining)) {
-            particulars.add(remaining)
-        }
-    }
+    private fun parseAmounts(text: String): List<BigDecimal> =
+        AMOUNT_REGEX.findAll(text).mapNotNull { parseAmount(it.groupValues[1]) }.toList()
 
     private fun resolveAmount(
         amounts: List<BigDecimal>,
@@ -164,8 +170,15 @@ class CanaraBankPdfParser : PdfStatementParser {
     }
 
     private fun extractAccountLast4(text: String): String? {
-        val m = Regex("""Statement\s+for\s+A/c\s+(\d{3,})""", RegexOption.IGNORE_CASE).find(text)
-        return m?.groupValues?.get(1)?.takeLast(4)
+        val accountNumber = Regex(
+            """A/\s*c\s*(?:no\.?|number)?\s*[:\-]?\s*([Xx*]*\d{3,})""",
+            RegexOption.IGNORE_CASE
+        ).find(text)?.groupValues?.get(1)
+            ?: Regex(
+                """(?:Account\s*(?:No\.?|Number)?)\s*[:\-]?\s*([Xx*]*\d{4,})""",
+                RegexOption.IGNORE_CASE
+            ).find(text)?.groupValues?.get(1)
+        return accountNumber?.filter { it.isDigit() }?.takeLast(4)?.takeIf { it.length == 4 }
     }
 
     private fun extractTime(particulars: String): LocalTime? {
@@ -234,5 +247,6 @@ class CanaraBankPdfParser : PdfStatementParser {
         private val DATE_FORMATTER = DateTimeFormatter.ofPattern("dd-MM-yyyy", Locale.ENGLISH)
         private val DATE_START_REGEX = Regex("""^(\d{2}-\d{2}-\d{4})\b""")
         private val AMOUNT_REGEX = Regex("""(?<!\d)(-?[\d,]+\.\d{2})(?!\d)""")
+        private val STRUCTURED_NARRATIVE_REGEX = Regex("""(?:UPI|IMPS)[-/]""", RegexOption.IGNORE_CASE)
     }
 }

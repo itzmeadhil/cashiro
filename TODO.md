@@ -35,6 +35,14 @@
 - [ ] Full rescan option in settings
 - [ ] Cleanup deleted hashes older than 6 months
 
+## Bank Statement Import
+- [X] Bank-first flow: select bank, then accounts under that bank
+- [X] If the bank has no account, offer Add Account or Add account from statement
+- [X] Create the account from the statement, set it as primary, seed its balance
+- [ ] Add statement parsers and sample statements for other banks (Canara Bank first)
+- [ ] Validate the parsed statement bank against the bank selected in the flow
+- [ ] Show account holder, IFSC and full account number from the statement on review
+
 
 ## AI
 
