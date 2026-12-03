@@ -45,6 +45,10 @@ class SubcategoryRepository @Inject constructor(
         return subcategoryDao.getSubcategoryByName(name)
     }
 
+    suspend fun getSubcategoryByCategoryAndName(categoryId: Long, name: String): SubcategoryEntity? {
+        return subcategoryDao.getSubcategoryByCategoryAndName(categoryId, name)
+    }
+
     suspend fun createSubcategory(
         categoryId: Long,
         name: String,
@@ -109,6 +113,35 @@ class SubcategoryRepository @Inject constructor(
         val id = subcategoryDao.insertSubcategory(entity)
         return subcategoryDao.getSubcategoryByCategoryAndName(categoryId, cleanName)
             ?: entity.copy(id = id)
+    }
+
+    /**
+     * Read-only lookup of an existing subcategory named [name] for an imported transaction.
+     * Order: subcategory under [preferredCategoryName] → subcategory of the same
+     * income/expense type in any category. Returns it with its parent category, or null.
+     */
+    suspend fun findSubcategoryMatch(
+        preferredCategoryName: String,
+        name: String,
+        isIncome: Boolean
+    ): Pair<CategoryEntity, SubcategoryEntity>? {
+        categoryDao.getCategoryByName(preferredCategoryName)?.let { category ->
+            subcategoryDao.getSubcategoryByCategoryAndName(category.id, name)
+                ?.let { return category to it }
+        }
+        val existing = subcategoryDao.findSubcategoryByNameForType(name, isIncome) ?: return null
+        val parent = categoryDao.getCategoryById(existing.categoryId) ?: return null
+        return parent to existing
+    }
+
+    /** [findSubcategoryMatch], creating the subcategory under [preferredCategory] when none exists. */
+    suspend fun resolveSubcategory(
+        preferredCategory: CategoryEntity,
+        name: String,
+        isIncome: Boolean
+    ): Pair<CategoryEntity, SubcategoryEntity> {
+        return findSubcategoryMatch(preferredCategory.name, name, isIncome)
+            ?: (preferredCategory to ensureSubcategory(preferredCategory.id, name))
     }
 
     suspend fun updateSubcategory(subcategory: SubcategoryEntity) {

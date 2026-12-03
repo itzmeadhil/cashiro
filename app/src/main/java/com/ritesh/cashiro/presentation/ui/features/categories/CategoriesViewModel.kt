@@ -132,9 +132,21 @@ constructor(
     }
 
     fun saveCategory(name: String, description: String, color: String, iconResId: Int, iconName: String, isIncome: Boolean) {
+        val name = name.trim()
+        if (name.isBlank()) {
+            _snackbarMessage.value = "Category name cannot be empty"
+            return
+        }
         viewModelScope.launch {
             try {
                 val editingCat = _editingCategory.value
+
+                // Category names are unique (case-insensitive); renaming to its own name is fine.
+                val existing = categoryRepository.getCategoryByName(name)
+                if (existing != null && existing.id != editingCat?.id) {
+                    _snackbarMessage.value = "Category '${existing.name}' already exists"
+                    return@launch
+                }
 
                 if (editingCat != null) {
                     // Update existing category
@@ -150,12 +162,6 @@ constructor(
                     )
                     _snackbarMessage.value = "Category updated successfully"
                 } else {
-                    // Check if category already exists
-                    if (categoryRepository.categoryExists(name)) {
-                        _snackbarMessage.value = "Category '$name' already exists"
-                        return@launch
-                    }
-
                     // Create new category
                     categoryRepository.createCategory(
                         name = name,
@@ -275,9 +281,21 @@ constructor(
     fun saveSubcategory(name: String, iconResId: Int, iconName: String, color: String) {
         val categoryId = _targetCategoryId.value ?: return
         val editingSub = _editingSubcategory.value
+        val name = name.trim()
+        if (name.isBlank()) {
+            _snackbarMessage.value = "Subcategory name cannot be empty"
+            return
+        }
 
         viewModelScope.launch {
             try {
+                // A category cannot hold two subcategories with the same name (case-insensitive).
+                val existing = subcategoryRepository.getSubcategoryByCategoryAndName(categoryId, name)
+                if (existing != null && existing.id != editingSub?.id) {
+                    _snackbarMessage.value = "Subcategory '${existing.name}' already exists in this category"
+                    return@launch
+                }
+
                 if (editingSub != null) {
                     subcategoryRepository.updateSubcategory(
                         editingSub.copy(name = name, iconResId = iconResId, iconName = iconName, color = color)

@@ -25,13 +25,28 @@ interface SubcategoryDao {
     @Query("SELECT * FROM subcategories WHERE id = :subcategoryId")
     suspend fun getSubcategoryById(subcategoryId: Long): SubcategoryEntity?
 
-    @Query("SELECT * FROM subcategories WHERE name = :subcategoryName LIMIT 1")
+    // Name lookups are trimmed and case-insensitive: "Rent" and " rent" are the same subcategory.
+    @Query("SELECT * FROM subcategories WHERE name = TRIM(:subcategoryName) COLLATE NOCASE ORDER BY id ASC LIMIT 1")
     suspend fun getSubcategoryByName(subcategoryName: String): SubcategoryEntity?
 
-    @Query("SELECT * FROM subcategories WHERE category_id = :categoryId AND name = :subcategoryName LIMIT 1")
+    @Query(
+        "SELECT * FROM subcategories WHERE category_id = :categoryId " +
+            "AND name = TRIM(:subcategoryName) COLLATE NOCASE LIMIT 1"
+    )
     suspend fun getSubcategoryByCategoryAndName(
         categoryId: Long,
         subcategoryName: String
+    ): SubcategoryEntity?
+
+    /** Oldest subcategory named [subcategoryName] whose parent category matches [isIncome]. */
+    @Query(
+        "SELECT s.* FROM subcategories s INNER JOIN categories c ON c.id = s.category_id " +
+            "WHERE s.name = TRIM(:subcategoryName) COLLATE NOCASE AND c.is_income = :isIncome " +
+            "ORDER BY s.id ASC LIMIT 1"
+    )
+    suspend fun findSubcategoryByNameForType(
+        subcategoryName: String,
+        isIncome: Boolean
     ): SubcategoryEntity?
 
     @Query("DELETE FROM subcategories WHERE id = :subcategoryId")

@@ -334,9 +334,23 @@ class DataPrivacyViewModel @Inject constructor(
                         false
                     }
 
+                    // Preview the category/subcategory mapping without writing to the DB.
+                    val mappedCategoryName = CategoryMapping.getCategory(parsed.merchant.orEmpty())
+                    val subcategoryName = normalizeSubcategoryName(parsed.description)
+                    val match = subcategoryName?.let {
+                        subcategoryRepository.findSubcategoryMatch(
+                            preferredCategoryName = mappedCategoryName,
+                            name = it,
+                            isIncome = parsed.type == com.ritesh.parser.core.TransactionType.INCOME
+                        )
+                    }
+
                     PdfTransactionImportItem(
                         parsed = parsed,
-                        duplicateMatch = duplicateMatch
+                        duplicateMatch = duplicateMatch,
+                        categoryName = match?.first?.name ?: mappedCategoryName,
+                        subcategoryName = match?.second?.name ?: subcategoryName,
+                        isNewSubcategory = subcategoryName != null && match == null
                     )
                 }
 
@@ -475,7 +489,10 @@ class DataPrivacyViewModel @Inject constructor(
                 var importedCount = 0
                 // Reuse ensured categories/subcategories across rows to avoid repeat queries.
                 val categoryCache = mutableMapOf<String, com.ritesh.cashiro.data.database.entity.CategoryEntity>()
-                val subcategoryCache = mutableMapOf<String, com.ritesh.cashiro.data.database.entity.SubcategoryEntity>()
+                val subcategoryCache = mutableMapOf<
+                    String,
+                    Pair<com.ritesh.cashiro.data.database.entity.CategoryEntity, com.ritesh.cashiro.data.database.entity.SubcategoryEntity>
+                >()
                 analysis.transactionItems.forEachIndexed { index, item ->
                     val decision = transactionDecisions[index] ?: item.initialDecision
                     if (decision == TransactionImportDecision.SKIP) return@forEachIndexed
@@ -498,21 +515,25 @@ class DataPrivacyViewModel @Inject constructor(
                             com.ritesh.parser.core.TransactionType.INCOME -> TransactionType.INCOME
                             else -> TransactionType.EXPENSE
                         }
-                        // Category follows the merchant keyword mapping used for SMS
-                        // imports; the statement note (description) becomes the subcategory.
+                        // Category follows the merchant keyword mapping used for SMS imports.
+                        // The statement note (description) maps to an existing subcategory when
+                        // one matches (its parent category then wins), otherwise one is created.
+                        val isIncome = entityType == TransactionType.INCOME
                         val categoryName = CategoryMapping.getCategory(parsed.merchant.orEmpty())
-                        val ensuredCategory = categoryCache[categoryName]
+                        val mappedCategory = categoryCache[categoryName]
                             ?: subcategoryRepository.ensureCategory(
                                 categoryName = categoryName,
-                                isIncome = entityType == TransactionType.INCOME
+                                isIncome = isIncome
                             ).also { categoryCache[categoryName] = it }
                         val subcategoryName = normalizeSubcategoryName(parsed.description)
-                        val ensuredSubcategory = subcategoryName?.let { name ->
-                            val cacheKey = "${ensuredCategory.id}|$name"
+                        val resolvedSubcategory = subcategoryName?.let { name ->
+                            val cacheKey = "${mappedCategory.id}|$isIncome|${name.lowercase()}"
                             subcategoryCache[cacheKey]
-                                ?: subcategoryRepository.ensureSubcategory(ensuredCategory.id, name)
+                                ?: subcategoryRepository.resolveSubcategory(mappedCategory, name, isIncome)
                                     .also { subcategoryCache[cacheKey] = it }
                         }
+                        val ensuredCategory = resolvedSubcategory?.first ?: mappedCategory
+                        val ensuredSubcategory = resolvedSubcategory?.second
                         val transaction = TransactionEntity(
                             amount = parsed.amount,
                             merchantName = parsed.merchant ?: "Unknown",

@@ -19,7 +19,8 @@ interface CategoryDao {
     @Query("SELECT * FROM categories WHERE id = :categoryId")
     suspend fun getCategoryById(categoryId: Long): CategoryEntity?
     
-    @Query("SELECT * FROM categories WHERE name = :categoryName LIMIT 1")
+    // Category names are unique ignoring case and surrounding spaces.
+    @Query("SELECT * FROM categories WHERE name = TRIM(:categoryName) COLLATE NOCASE ORDER BY id ASC LIMIT 1")
     suspend fun getCategoryByName(categoryName: String): CategoryEntity?
     
     @Insert(onConflict = OnConflictStrategy.IGNORE)
@@ -37,7 +38,7 @@ interface CategoryDao {
     @Query("SELECT COUNT(*) FROM categories")
     suspend fun getCategoryCount(): Int
     
-    @Query("SELECT EXISTS(SELECT 1 FROM categories WHERE name = :categoryName)")
+    @Query("SELECT EXISTS(SELECT 1 FROM categories WHERE name = TRIM(:categoryName) COLLATE NOCASE)")
     suspend fun categoryExists(categoryName: String): Boolean
     
     @Query("DELETE FROM categories")
