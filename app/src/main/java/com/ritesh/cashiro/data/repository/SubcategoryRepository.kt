@@ -134,16 +134,6 @@ class SubcategoryRepository @Inject constructor(
         return parent to existing
     }
 
-    /** [findSubcategoryMatch], creating the subcategory under [preferredCategory] when none exists. */
-    suspend fun resolveSubcategory(
-        preferredCategory: CategoryEntity,
-        name: String,
-        isIncome: Boolean
-    ): Pair<CategoryEntity, SubcategoryEntity> {
-        return findSubcategoryMatch(preferredCategory.name, name, isIncome)
-            ?: (preferredCategory to ensureSubcategory(preferredCategory.id, name))
-    }
-
     suspend fun updateSubcategory(subcategory: SubcategoryEntity) {
         subcategoryDao.updateSubcategory(
             subcategory.copy(updatedAt = LocalDateTime.now())

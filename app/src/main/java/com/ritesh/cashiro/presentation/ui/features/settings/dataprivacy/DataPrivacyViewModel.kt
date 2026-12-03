@@ -351,8 +351,7 @@ class DataPrivacyViewModel @Inject constructor(
                         parsed = parsed,
                         duplicateMatch = duplicateMatch,
                         categoryName = match?.first?.name ?: mappedCategoryName,
-                        subcategoryName = match?.second?.name ?: subcategoryName,
-                        isNewSubcategory = subcategoryName != null && match == null
+                        subcategoryName = match?.second?.name
                     )
                 }
 
@@ -489,11 +488,12 @@ class DataPrivacyViewModel @Inject constructor(
                 }
 
                 var importedCount = 0
-                // Reuse ensured categories/subcategories across rows to avoid repeat queries.
+                // Reuse category/subcategory lookups across rows to avoid repeat queries.
+                // Subcategory misses are cached too (null value), hence the explicit key check below.
                 val categoryCache = mutableMapOf<String, com.ritesh.cashiro.data.database.entity.CategoryEntity>()
                 val subcategoryCache = mutableMapOf<
                     String,
-                    Pair<com.ritesh.cashiro.data.database.entity.CategoryEntity, com.ritesh.cashiro.data.database.entity.SubcategoryEntity>
+                    Pair<com.ritesh.cashiro.data.database.entity.CategoryEntity, com.ritesh.cashiro.data.database.entity.SubcategoryEntity>?
                 >()
                 analysis.transactionItems.forEachIndexed { index, item ->
                     val decision = transactionDecisions[index] ?: item.initialDecision
@@ -517,9 +517,11 @@ class DataPrivacyViewModel @Inject constructor(
                             com.ritesh.parser.core.TransactionType.INCOME -> TransactionType.INCOME
                             else -> TransactionType.EXPENSE
                         }
-                        // Category follows the merchant keyword mapping used for SMS imports.
-                        // The statement note (description) maps to an existing subcategory when
-                        // one matches (its parent category then wins), otherwise one is created.
+                        // Category follows the merchant keyword mapping used for SMS imports
+                        // (Miscellaneous when nothing matches). The statement note (description)
+                        // maps to an existing subcategory when one matches (its parent category
+                        // then wins). Import never creates subcategories: with no match the
+                        // subcategory stays empty and the description is kept on the transaction.
                         val isIncome = entityType == TransactionType.INCOME
                         val categoryName = statementCategoryFor(parsed)
                         val mappedCategory = categoryCache[categoryName]
@@ -529,10 +531,10 @@ class DataPrivacyViewModel @Inject constructor(
                             ).also { categoryCache[categoryName] = it }
                         val subcategoryName = normalizeSubcategoryName(parsed.description)
                         val resolvedSubcategory = subcategoryName?.let { name ->
-                            val cacheKey = "${mappedCategory.id}|$isIncome|${name.lowercase()}"
-                            subcategoryCache[cacheKey]
-                                ?: subcategoryRepository.resolveSubcategory(mappedCategory, name, isIncome)
-                                    .also { subcategoryCache[cacheKey] = it }
+                            val cacheKey = "${mappedCategory.name}|$isIncome|${name.lowercase()}"
+                            if (cacheKey in subcategoryCache) subcategoryCache[cacheKey]
+                            else subcategoryRepository.findSubcategoryMatch(mappedCategory.name, name, isIncome)
+                                .also { subcategoryCache[cacheKey] = it }
                         }
                         val ensuredCategory = resolvedSubcategory?.first ?: mappedCategory
                         val ensuredSubcategory = resolvedSubcategory?.second

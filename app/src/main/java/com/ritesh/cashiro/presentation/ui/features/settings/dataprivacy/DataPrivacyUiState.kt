@@ -24,9 +24,8 @@ data class PdfTransactionImportItem(
     val duplicateMatch: TransactionEntity? = null,
     // Category/subcategory the row will be filed under; computed read-only for the preview.
     val categoryName: String = "Miscellaneous",
+    // Existing subcategory matched from the description; import never creates new ones.
     val subcategoryName: String? = null,
-    // True when the subcategory does not exist yet and will be created on import.
-    val isNewSubcategory: Boolean = false,
     val initialDecision: TransactionImportDecision = if (duplicateMatch != null) TransactionImportDecision.SKIP else TransactionImportDecision.IMPORT_NEW
 )
 
