@@ -112,6 +112,7 @@ class CanaraBankPdfParser : PdfStatementParser {
             val dateTime = LocalDateTime.of(row.date, time ?: LocalTime.NOON)
             val merchant = extractMerchant(particulars)
             val reference = extractReference(particulars)
+            val description = extractDescription(particulars)
 
             transactions.add(
                 ParsedTransaction(
@@ -129,7 +130,8 @@ class CanaraBankPdfParser : PdfStatementParser {
                     isFromCard = false,
                     currency = "INR",
                     fromAccount = if (type == TransactionType.EXPENSE) accountLast4 else null,
-                    toAccount = if (type == TransactionType.INCOME) accountLast4 else null
+                    toAccount = if (type == TransactionType.INCOME) accountLast4 else null,
+                    description = description
                 )
             )
 
@@ -201,6 +203,22 @@ class CanaraBankPdfParser : PdfStatementParser {
         if (chq != null) return chq.groupValues[1]
         val impsRef = Regex("""/(\d{10,})(?:/|$)""").find(particulars)
         return impsRef?.groupValues?.get(1)
+    }
+
+    // UPI narrative form: UPI/DR/<ref>/<payee>/<bank>/<vpa>/<note>//<txn-id>/...
+    // The note (human description) is the segment after the VPA and before "//".
+    private fun extractDescription(particulars: String): String? {
+        val narrative = particulars.substringBefore("//", "")
+        if (narrative.isBlank()) return null
+        val segments = narrative.split("/")
+        val vpaIndex = segments.indexOfLast { it.contains("@") }
+        if (vpaIndex < 0 || vpaIndex >= segments.lastIndex) return null
+        val note = segments.subList(vpaIndex + 1, segments.size).joinToString(" ")
+        return cleanDescription(note)
+    }
+
+    private fun cleanDescription(raw: String): String? {
+        return raw.replace(Regex("""\s+"""), " ").trim().ifBlank { null }
     }
 
     private fun cleanMerchant(raw: String): String {

@@ -23,7 +23,9 @@ import com.ritesh.cashiro.data.parser.pdf.GPayPdfParser
 import com.ritesh.cashiro.data.parser.pdf.PhonePePdfParser
 import com.ritesh.cashiro.data.preferences.UserPreferencesRepository
 import com.ritesh.cashiro.data.repository.AccountBalanceRepository
+import com.ritesh.cashiro.data.repository.SubcategoryRepository
 import com.ritesh.cashiro.data.repository.TransactionRepository
+import com.ritesh.cashiro.presentation.common.icons.CategoryMapping
 import com.ritesh.cashiro.domain.repository.RuleRepository
 import com.ritesh.cashiro.domain.service.RuleEngine
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
@@ -54,7 +56,8 @@ class DataPrivacyViewModel @Inject constructor(
     private val accountBalanceRepository: AccountBalanceRepository,
     private val userPreferencesRepository: UserPreferencesRepository,
     private val ruleRepository: RuleRepository,
-    private val ruleEngine: RuleEngine
+    private val ruleEngine: RuleEngine,
+    private val subcategoryRepository: SubcategoryRepository
 ) : ViewModel() {
 
     private val sharedPrefs = context.getSharedPreferences("account_prefs", Context.MODE_PRIVATE)
@@ -470,6 +473,9 @@ class DataPrivacyViewModel @Inject constructor(
                 }
 
                 var importedCount = 0
+                // Reuse ensured categories/subcategories across rows to avoid repeat queries.
+                val categoryCache = mutableMapOf<String, com.ritesh.cashiro.data.database.entity.CategoryEntity>()
+                val subcategoryCache = mutableMapOf<String, com.ritesh.cashiro.data.database.entity.SubcategoryEntity>()
                 analysis.transactionItems.forEachIndexed { index, item ->
                     val decision = transactionDecisions[index] ?: item.initialDecision
                     if (decision == TransactionImportDecision.SKIP) return@forEachIndexed
@@ -488,15 +494,33 @@ class DataPrivacyViewModel @Inject constructor(
                         val resolved = parsed.accountLast4?.let { resolvedAccounts[it] }
                             ?: fallbackAccount
                             ?: preferredAccount?.let { it.bankName to it.accountLast4 }
+                        val entityType = when (parsed.type) {
+                            com.ritesh.parser.core.TransactionType.INCOME -> TransactionType.INCOME
+                            else -> TransactionType.EXPENSE
+                        }
+                        // Category follows the merchant keyword mapping used for SMS
+                        // imports; the statement note (description) becomes the subcategory.
+                        val categoryName = CategoryMapping.getCategory(parsed.merchant.orEmpty())
+                        val ensuredCategory = categoryCache[categoryName]
+                            ?: subcategoryRepository.ensureCategory(
+                                categoryName = categoryName,
+                                isIncome = entityType == TransactionType.INCOME
+                            ).also { categoryCache[categoryName] = it }
+                        val subcategoryName = normalizeSubcategoryName(parsed.description)
+                        val ensuredSubcategory = subcategoryName?.let { name ->
+                            val cacheKey = "${ensuredCategory.id}|$name"
+                            subcategoryCache[cacheKey]
+                                ?: subcategoryRepository.ensureSubcategory(ensuredCategory.id, name)
+                                    .also { subcategoryCache[cacheKey] = it }
+                        }
                         val transaction = TransactionEntity(
                             amount = parsed.amount,
                             merchantName = parsed.merchant ?: "Unknown",
-                            category = "Miscellaneous",
-                            transactionType = when (parsed.type) {
-                                com.ritesh.parser.core.TransactionType.INCOME -> TransactionType.INCOME
-                                else -> TransactionType.EXPENSE
-                            },
+                            category = ensuredCategory.name,
+                            subcategory = ensuredSubcategory?.name,
+                            transactionType = entityType,
                             dateTime = LocalDateTime.ofInstant(Instant.ofEpochMilli(parsed.timestamp), ZoneId.systemDefault()),
+                            description = parsed.description,
                             smsBody = parsed.smsBody,
                             bankName = resolved?.first ?: parsed.bankName,
                             accountNumber = resolved?.second ?: parsed.accountLast4,
@@ -566,6 +590,15 @@ class DataPrivacyViewModel @Inject constructor(
         return MessageDigest.getInstance("MD5")
             .digest(input.toByteArray())
             .joinToString("") { "%02x".format(it) }
+    }
+
+    /** Turns a statement note into a stable Title Case subcategory name. */
+    private fun normalizeSubcategoryName(raw: String?): String? {
+        val cleaned = raw?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
+        if (cleaned.isBlank()) return null
+        return cleaned.split(" ").joinToString(" ") { word ->
+            word.lowercase().replaceFirstChar { it.uppercase() }
+        }
     }
 
     fun clearImportExportMessage() {

@@ -85,7 +85,7 @@ import com.ritesh.cashiro.data.database.entity.WebhookProfileEntity
             com.ritesh.cashiro.data.database.entity.LendBorrowPersonEntity::class,
             com.ritesh.cashiro.data.database.entity.LendBorrowTransactionEntity::class
         ],
-        version = 62,
+        version = 63,
     exportSchema = true,
     autoMigrations =
         [
@@ -172,7 +172,9 @@ MIGRATION_55_56,
                                 MIGRATION_57_58,
                                 MIGRATION_58_59,
                                 MIGRATION_59_60,
-                                MIGRATION_60_61
+                                MIGRATION_60_61,
+                                MIGRATION_61_62,
+                                MIGRATION_62_63
                             )
                             .build()
                     INSTANCE = instance
@@ -666,6 +668,29 @@ MIGRATION_55_56,
                             datetime('now'), datetime('now')
                         )
                         """.trimIndent()
+                    )
+                }
+            }
+
+        /**
+         * Migration from version 62 to 63.
+         * Enforces that a category cannot contain two subcategories with the same
+         * name. Existing duplicates are collapsed (oldest row kept) before the
+         * unique composite index is created.
+         */
+        val MIGRATION_62_63 =
+            object : Migration(62, 63) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        """
+                        DELETE FROM subcategories
+                        WHERE id NOT IN (
+                            SELECT MIN(id) FROM subcategories GROUP BY category_id, name
+                        )
+                        """.trimIndent()
+                    )
+                    db.execSQL(
+                        "CREATE UNIQUE INDEX IF NOT EXISTS index_subcategories_category_id_name ON subcategories (category_id, name)"
                     )
                 }
             }

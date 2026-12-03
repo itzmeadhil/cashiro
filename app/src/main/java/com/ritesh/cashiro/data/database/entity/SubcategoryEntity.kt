@@ -9,7 +9,11 @@ import java.time.LocalDateTime
 
 @Entity(
         tableName = "subcategories",
-        indices = [Index(value = ["category_id"])],
+        indices = [
+            Index(value = ["category_id"]),
+            // A category may not contain two subcategories with the same name.
+            Index(value = ["category_id", "name"], unique = true)
+        ],
         foreignKeys =
                 [
                         ForeignKey(

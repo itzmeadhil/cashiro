@@ -38,7 +38,7 @@ fun ParsedTransaction.toEntity(): TransactionEntity {
         category = determineCategory(merchant, entityType),
         transactionType = entityType,
         dateTime = dateTime,
-        description = null,
+        description = description,
         smsBody = smsBody,
         bankName = bankName,
         smsSender = sender,

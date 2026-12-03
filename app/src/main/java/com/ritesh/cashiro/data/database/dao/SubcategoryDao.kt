@@ -12,10 +12,10 @@ interface SubcategoryDao {
     @Query("SELECT * FROM subcategories ORDER BY name ASC")
     fun getAllSubcategories(): Flow<List<SubcategoryEntity>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertSubcategory(subcategory: SubcategoryEntity): Long
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertSubcategories(subcategories: List<SubcategoryEntity>)
 
     @Update suspend fun updateSubcategory(subcategory: SubcategoryEntity)
@@ -27,6 +27,12 @@ interface SubcategoryDao {
 
     @Query("SELECT * FROM subcategories WHERE name = :subcategoryName LIMIT 1")
     suspend fun getSubcategoryByName(subcategoryName: String): SubcategoryEntity?
+
+    @Query("SELECT * FROM subcategories WHERE category_id = :categoryId AND name = :subcategoryName LIMIT 1")
+    suspend fun getSubcategoryByCategoryAndName(
+        categoryId: Long,
+        subcategoryName: String
+    ): SubcategoryEntity?
 
     @Query("DELETE FROM subcategories WHERE id = :subcategoryId")
     suspend fun deleteSubcategoryById(subcategoryId: Long)

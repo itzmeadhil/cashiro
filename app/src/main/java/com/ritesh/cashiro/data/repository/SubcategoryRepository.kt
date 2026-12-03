@@ -4,6 +4,7 @@ package com.ritesh.cashiro.data.repository
 import android.content.Context
 import com.ritesh.cashiro.data.database.dao.SubcategoryDao
 import com.ritesh.cashiro.data.database.dao.CategoryDao
+import com.ritesh.cashiro.data.database.entity.CategoryEntity
 import com.ritesh.cashiro.data.database.entity.SubcategoryEntity
 import com.ritesh.cashiro.di.ApplicationScope
 import kotlinx.coroutines.CoroutineScope
@@ -60,6 +61,54 @@ class SubcategoryRepository @Inject constructor(
             isSystem = false
         )
         return subcategoryDao.insertSubcategory(subcategory)
+    }
+
+    /**
+     * Returns the [categoryName] category, creating it when it does not exist.
+     * Category names are unique, so an existing category is always reused.
+     */
+    suspend fun ensureCategory(
+        categoryName: String,
+        isIncome: Boolean = false,
+        color: String = "#91CC4D",
+        iconName: String = "type_stationary_clipboard"
+    ): CategoryEntity {
+        val name = categoryName.trim()
+        categoryDao.getCategoryByName(name)?.let { return it }
+        val entity = CategoryEntity(
+            name = name,
+            color = color,
+            iconName = iconName,
+            isSystem = false,
+            isIncome = isIncome
+        )
+        val id = categoryDao.insertCategory(entity)
+        return categoryDao.getCategoryByName(name) ?: entity.copy(id = id)
+    }
+
+    /**
+     * Returns the subcategory named [name] under [categoryId], creating it when missing.
+     * Uniqueness is (category_id, name), so the same name may exist in different categories
+     * but never twice within one category.
+     */
+    suspend fun ensureSubcategory(
+        categoryId: Long,
+        name: String,
+        color: String = "#757575",
+        iconName: String = "type_stationary_clipboard"
+    ): SubcategoryEntity {
+        val cleanName = name.trim()
+        subcategoryDao.getSubcategoryByCategoryAndName(categoryId, cleanName)?.let { return it }
+        val entity = SubcategoryEntity(
+            categoryId = categoryId,
+            name = cleanName,
+            color = color,
+            iconName = iconName,
+            isSystem = false
+        )
+        val id = subcategoryDao.insertSubcategory(entity)
+        return subcategoryDao.getSubcategoryByCategoryAndName(categoryId, cleanName)
+            ?: entity.copy(id = id)
     }
 
     suspend fun updateSubcategory(subcategory: SubcategoryEntity) {
