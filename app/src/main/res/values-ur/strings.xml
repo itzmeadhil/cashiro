@@ -752,7 +752,7 @@
     <string name="smart_rules_subtitle">خودکار لین دین کی درجہ بندی</string>
     <string name="data_privacy_subtitle">اپنے ڈیٹا اور پرائیویسی کی ترتیبات کا انتظام کریں</string>
     <string name="ai_chat_assistant">AI چیٹ اسسٹنٹ</string>
-    <string name="ai_chat_subtitle_not_downloaded">Qwen 2.5 ماڈل ڈاؤن لوڈ کریں (%1$d MB)</string>
+    <string name="ai_chat_subtitle_not_downloaded">Qwen 3 ماڈل ڈاؤن لوڈ کریں (%1$d MB)</string>
     <string name="ai_chat_subtitle_downloading">ڈاؤن لوڈ ہو رہا ہے… %1$d%%</string>
     <string name="ai_chat_subtitle_paused">ڈاؤن لوڈ روک دیا گیا۔ دوبارہ شروع کرنے کے لیے ٹچ کریں۔</string>
     <string name="ai_chat_subtitle_completed">چیٹ کے لیے Qwen تیار ہے</string>

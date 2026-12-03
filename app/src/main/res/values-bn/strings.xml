@@ -297,7 +297,7 @@
     <string name="chat_memory_almost_full_warning_format">চ্যাট মেমরি %1$d%% পূর্ণ। শীঘ্রই সাফ করার কথা বিবেচনা করুন।</string>
     <string name="chat_memory_usage_format">চ্যাট মেমরি %1$d%% পূর্ণ।</string>
     <string name="clear">সাফ করুন</string>
-    <string name="qwen_model_messages_format">Qwen 2.5 • %1$d বার্তা</string>
+    <string name="qwen_model_messages_format">Qwen 3 • %1$d বার্তা</string>
     <string name="tokens_format">%1$s টোকেন</string>
     <string name="context_usage">প্রসঙ্গ ব্যবহার</string>
     <string name="percentage_format_no_brackets">%1$d%%</string>
@@ -752,7 +752,7 @@
     <string name="smart_rules_subtitle">স্বয়ংক্রিয় লেনদেন বর্গীকরণ</string>
     <string name="data_privacy_subtitle">আপনার ডেটা এবং গোপনীয়তা সেটিংস পরিচালনা করুন</string>
     <string name="ai_chat_assistant">এআই চ্যাট সহকারী</string>
-    <string name="ai_chat_subtitle_not_downloaded">Qwen 2.5 মডেল ডাউনলোড করুন (%1$d MB)</string>
+    <string name="ai_chat_subtitle_not_downloaded">Qwen 3 মডেল ডাউনলোড করুন (%1$d MB)</string>
     <string name="ai_chat_subtitle_downloading">ডাউনলোড হচ্ছে… %1$d%%</string>
     <string name="ai_chat_subtitle_paused">ডাউনলোড স্থগিত। পুনরায় চালাতে ট্যাপ করুন।</string>
     <string name="ai_chat_subtitle_completed">চ্যাটের জন্য Qwen প্রস্তুত</string>

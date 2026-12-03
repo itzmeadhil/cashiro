@@ -752,7 +752,7 @@
     <string name="smart_rules_subtitle">యాంత్రిక లావాదేవీ వర్గీకరణ</string>
     <string name="data_privacy_subtitle">మీ డేటా మరియు గోప్యతా సెట్టింగులను నిర్వహించండి</string>
     <string name="ai_chat_assistant">కృత్రిమ మేధా చాట్ సహాయక</string>
-    <string name="ai_chat_subtitle_not_downloaded">Qwen 2.5 మోడల్ డౌన్‌లోడ్ (%1$d MB)</string>
+    <string name="ai_chat_subtitle_not_downloaded">Qwen 3 మోడల్ డౌన్‌లోడ్ (%1$d MB)</string>
     <string name="ai_chat_subtitle_downloading">డౌన్‌లోడ్ అవుతోంది… %1$d%%</string>
     <string name="ai_chat_subtitle_paused">డౌన్‌లోడ్ ఆపివేయబడింది. కొనసాగించడానికి ట్యాప్ చేయండి.</string>
     <string name="ai_chat_subtitle_completed">చాట్ కోసం Qwen సిద్ధంగా ఉంది</string>

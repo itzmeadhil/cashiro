@@ -297,7 +297,7 @@
     <string name="chat_memory_almost_full_warning_format">聊天记录存储已使用 %1$d%%。请考虑尽快清理。</string>
     <string name="chat_memory_usage_format">聊天记录存储已使用 %1$d%%。</string>
     <string name="clear">清理</string>
-    <string name="qwen_model_messages_format">Qwen 2.5 • %1$d 条消息</string>
+    <string name="qwen_model_messages_format">Qwen 3 • %1$d 条消息</string>
     <string name="tokens_format">%1$s 代币</string>
     <string name="context_usage">上下文使用情况</string>
     <string name="percentage_format_no_brackets">%1$d%%</string>
@@ -752,7 +752,7 @@
     <string name="smart_rules_subtitle">自动交易分类</string>
     <string name="data_privacy_subtitle">管理您的数据和隐私设置</string>
     <string name="ai_chat_assistant">AI 聊天助手</string>
-    <string name="ai_chat_subtitle_not_downloaded">下载 Qwen 2.5 模型 (%1$d MB)</string>
+    <string name="ai_chat_subtitle_not_downloaded">下载 Qwen 3 模型 (%1$d MB)</string>
     <string name="ai_chat_subtitle_downloading">正在下载… %1$d%%</string>
     <string name="ai_chat_subtitle_paused">下载已暂停。点击继续。</string>
     <string name="ai_chat_subtitle_completed">Qwen 可进行聊天</string>

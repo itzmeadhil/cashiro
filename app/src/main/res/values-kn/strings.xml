@@ -752,7 +752,7 @@
     <string name="smart_rules_subtitle">ಸ್ವಯಂಚಾಲಿತ ವ್ಯವಹಾರ ವರ್ಗೀಕರಣ</string>
     <string name="data_privacy_subtitle">ನಿಮ್ಮ ಡೇಟಾ ಮತ್ತು ಗೌಪ್ಯತಾ ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ನಿರ್ವಹಿಸಿ</string>
     <string name="ai_chat_assistant">ಎಐ ಚಾಟ್ ಸಹಾಯಕ</string>
-    <string name="ai_chat_subtitle_not_downloaded">Qwen 2.5 ಮಾದರಿಯನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ (%1$d MB)</string>
+    <string name="ai_chat_subtitle_not_downloaded">Qwen 3 ಮಾದರಿಯನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ (%1$d MB)</string>
     <string name="ai_chat_subtitle_downloading">ಡೌನ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ… %1$d%%</string>
     <string name="ai_chat_subtitle_paused">ಡೌನ್‌ಲೋಡ್ ಸ್ಥಗಿತವಾಗಿದೆ. ಪುನರಾರಂಭ ಮಾಡಲು ಟ್ಯಾಪ್ ಮಾಡಿ.</string>
     <string name="ai_chat_subtitle_completed">ಚಾಟ್‌ಗೆ Qwen ಸಿದ್ಧವಾಗಿದೆ</string>

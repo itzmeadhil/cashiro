@@ -297,7 +297,7 @@ Utilis pro budget diuturnis per plures periodos</string>
     <string name="chat_memory_almost_full_warning_format">Memoria sermonis est %1$d%% plena. Considera mox purgandum.</string>
     <string name="chat_memory_usage_format">Memoria Chat est %1$d%% plena.</string>
     <string name="clear">clarus</string>
-    <string name="qwen_model_messages_format">Qwen 2.5 • %1$d nuntii</string>
+    <string name="qwen_model_messages_format">Qwen 3 • %1$d nuntii</string>
     <string name="tokens_format">%1$s tesserae</string>
     <string name="context_usage">Usus Contextus</string>
     <string name="percentage_format_no_brackets">%1$d%%</string>
@@ -752,7 +752,7 @@ Viridis (+) = Pecunia Servata | Ruber (-) = Superfluum Expensum</string>
     <string name="smart_rules_subtitle">Automatica transactionis categorization</string>
     <string name="data_privacy_subtitle">Gere tua data et secretum occasus</string>
     <string name="ai_chat_assistant">AI Chat Auxiliator</string>
-    <string name="ai_chat_subtitle_not_downloaded">Download Qwen 2.5 exemplar (%1$d MB)</string>
+    <string name="ai_chat_subtitle_not_downloaded">Download Qwen 3 exemplar (%1$d MB)</string>
     <string name="ai_chat_subtitle_downloading">Downloadans… %1$d%%</string>
     <string name="ai_chat_subtitle_paused">Download pausavit. Tange ut resumere.</string>
     <string name="ai_chat_subtitle_completed">Qwen paratus est ad colloquium</string>

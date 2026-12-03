@@ -297,7 +297,7 @@
     <string name="chat_memory_almost_full_warning_format">La memoria del chat está %1$d%% llena. Considera borrarla pronto.</string>
     <string name="chat_memory_usage_format">La memoria del chat está %1$d%% llena.</string>
     <string name="clear">Borrar</string>
-    <string name="qwen_model_messages_format">Qwen 2.5 • %1$d mensajes</string>
+    <string name="qwen_model_messages_format">Qwen 3 • %1$d mensajes</string>
     <string name="tokens_format">%1$s fichas</string>
     <string name="context_usage">Uso de contexto</string>
     <string name="percentage_format_no_brackets">%1$d%%</string>
@@ -751,7 +751,7 @@
     <string name="smart_rules_subtitle">Categorización automática de transacciones</string>
     <string name="data_privacy_subtitle">Administrar sus datos y configuraciones de privacidad</string>
     <string name="ai_chat_assistant">Asistente de Chat AI</string>
-    <string name="ai_chat_subtitle_not_downloaded">Descargar modelo Qwen 2.5 (%1$d MB)</string>
+    <string name="ai_chat_subtitle_not_downloaded">Descargar modelo Qwen 3 (%1$d MB)</string>
     <string name="ai_chat_subtitle_downloading">Descargando… %1$d%%</string>
     <string name="ai_chat_subtitle_paused">Descarga pausada. Toque para reanudar.</string>
     <string name="ai_chat_subtitle_completed">Qwen listo para chat</string>

@@ -32,7 +32,7 @@ opencsv = "5.12.0"
 review = "2.0.2"
 reviewKtx = "2.0.2"
 roomVersion = "2.8.4"
-litertlm = "0.13.1"
+litertlm = "0.19.1"
 
 workVersion = "2.11.0"
 haze = "1.7.1"

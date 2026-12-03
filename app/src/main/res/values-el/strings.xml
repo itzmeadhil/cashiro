@@ -297,7 +297,7 @@
     <string name="chat_memory_almost_full_warning_format">Η μνήμη συνομιλίας είναι %1$d%% γεμάτη. Σκεφτείτε να την καθαρίσετε σύντομα.</string>
     <string name="chat_memory_usage_format">Η μνήμη συνομιλίας είναι %1$d%% γεμάτη.</string>
     <string name="clear">Καθαρισμός</string>
-    <string name="qwen_model_messages_format">Qwen 2.5 • %1$d μηνύματα</string>
+    <string name="qwen_model_messages_format">Qwen 3 • %1$d μηνύματα</string>
     <string name="tokens_format">%1$s διακριτικά</string>
     <string name="context_usage">Χρήση Πλαισίου</string>
     <string name="percentage_format_no_brackets">%1$d%%</string>
@@ -752,7 +752,7 @@
     <string name="smart_rules_subtitle">Αυτόματη κατηγοριοποίηση συναλλαγών</string>
     <string name="data_privacy_subtitle">Διαχείριση των δεδομένων και των ρυθμίσεων απορρήτου σας</string>
     <string name="ai_chat_assistant">Βοηθός συνομιλίας AI</string>
-    <string name="ai_chat_subtitle_not_downloaded">Λήψη μοντέλου Qwen 2.5 (%1$d MB)</string>
+    <string name="ai_chat_subtitle_not_downloaded">Λήψη μοντέλου Qwen 3 (%1$d MB)</string>
     <string name="ai_chat_subtitle_downloading">Λήψη… %1$d%%</string>
     <string name="ai_chat_subtitle_paused">Η λήψη διακόπηκε. Πατήστε για να συνεχίσετε.</string>
     <string name="ai_chat_subtitle_completed">Το Qwen είναι έτοιμο για συνομιλία</string>

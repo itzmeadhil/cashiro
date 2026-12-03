@@ -49,7 +49,9 @@ class MerchantCategoryClassifier @Inject constructor(
 
         /** Maps a model reply onto one of [categories]; null when it names none, or several. */
         fun parseCategory(reply: String, categories: List<String>): String? {
-            val firstLine = reply.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return null
+            // Drop any reasoning block a thinking-capable model may still emit.
+            val answer = reply.replace(Regex("""(?s)<think>.*?</think>"""), "")
+            val firstLine = answer.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return null
             val cleaned = firstLine
                 .removePrefix("Category:").trim()
                 .trim('"', '\'', '*', '`', '.', ' ')

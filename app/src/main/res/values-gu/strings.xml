@@ -750,7 +750,7 @@
     <string name="smart_rules_subtitle">સ્વચાલિત વ્યવહાર શ્રેણીકરણ</string>
     <string name="data_privacy_subtitle">તમારા ડેટા અને ગોપનીયતા સેટિંગ્સ મેનેજ કરો</string>
     <string name="ai_chat_assistant">એઆઇ ચેટ સહાયક</string>
-    <string name="ai_chat_subtitle_not_downloaded">Qwen 2.5 મોડેલ ડાઉનલોડ કરો (%1$d MB)</string>
+    <string name="ai_chat_subtitle_not_downloaded">Qwen 3 મોડેલ ડાઉનલોડ કરો (%1$d MB)</string>
     <string name="ai_chat_subtitle_downloading">ડાઉનલોડિંગ… %1$d%%</string>
     <string name="ai_chat_subtitle_paused">ડાઉનલોડ અવરોધાયું. ચાલુ કરવા ટૅપ કરો.</string>
     <string name="ai_chat_subtitle_completed">ચેટ માટે Qwen તૈયાર</string>

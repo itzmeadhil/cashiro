@@ -9,6 +9,7 @@ import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.SamplerConfig
+import com.google.ai.edge.litertlm.ThinkingConfig
 import com.ritesh.cashiro.domain.service.LlmService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -26,7 +27,7 @@ private const val TAG = "LiteRtLmServiceImpl"
 /**
  * LiteRT-LM (com.google.ai.edge.litertlm) implementation of [LlmService].
  *
- * LiteRT-LM (com.google.ai.edge.litertlm) framework supporting .litertlm models (e.g. Qwen2.5-1.5B-Instruct).
+ * LiteRT-LM (com.google.ai.edge.litertlm) framework supporting .litertlm models (e.g. Qwen3-0.6B).
  *
  * Hardware backend: GPU (OpenCL) is attempted first, falling back to CPU when
  * libOpenCL.so is unavailable on the device.
@@ -244,6 +245,11 @@ class LiteRtLmServiceImpl(
             topP = 0.95,
             temperature = 0.3  // Lower temperature = more focused, less hallucinatory output
         )
-        return ConversationConfig(samplerConfig = sampler)
+        // Thinking off: Qwen3 would otherwise spend tokens on hidden reasoning before each
+        // reply, which is slow on-device and unnecessary for short finance answers.
+        return ConversationConfig(
+            samplerConfig = sampler,
+            thinkingConfig = ThinkingConfig(enableThinking = false)
+        )
     }
 }

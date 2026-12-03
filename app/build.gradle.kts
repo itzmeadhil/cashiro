@@ -149,6 +149,13 @@ ksp {
     arg("room.generateKotlin", "true")
 }
 
+// LiteRT-LM >= 0.19 (needed by the Qwen3 model) is compiled with Kotlin 2.4 class metadata.
+// Dagger/Hilt reads metadata through kotlin-metadata-jvm 2.3, which rejects it, so use a
+// reader that understands 2.4. This library is only on annotation-processor classpaths.
+configurations.configureEach {
+    resolutionStrategy.force("org.jetbrains.kotlin:kotlin-metadata-jvm:2.4.21")
+}
+
 dependencies {
     implementation(libs.androidx.compose.animation)
 

@@ -297,7 +297,7 @@
     <string name="chat_memory_almost_full_warning_format">ଚ୍ୟାଟ୍ ମେମୋରି %1$d%% ପୂର୍ଣ୍ଣ। ଶୀଘ୍ର ସଫା କରିବା ବିଚାର କରନ୍तु।</string>
     <string name="chat_memory_usage_format">ଚ୍ୟାଟ୍ ମେମୋରି %1$d%% ପୂର୍ଣ୍ଣ।</string>
     <string name="clear">ସଫା କରନ୍तु</string>
-    <string name="qwen_model_messages_format">Qwen 2.5 • %1$d ସନ୍ଦେଶ</string>
+    <string name="qwen_model_messages_format">Qwen 3 • %1$d ସନ୍ଦେଶ</string>
     <string name="tokens_format">%1$s ଟୋକେନ୍ସ</string>
     <string name="context_usage">ସନ୍ଦର୍ଭ ବ୍ୟବହାର</string>
     <string name="percentage_format_no_brackets">%1$d%%</string>
@@ -752,7 +752,7 @@
     <string name="smart_rules_subtitle">ସ୍ୱୟଂଚାଳିତ ଟ୍ରାଞ୍ଜାକ୍ସନ୍ ବର୍ଗୀକରଣ</string>
     <string name="data_privacy_subtitle">ଆପଣଙ୍କର ତଥ୍ୟ ଏବଂ ଗୋପନୀୟତା ସେଟିଂସ୍ ପରିଚାଳନା କରନ୍ତୁ</string>
     <string name="ai_chat_assistant">ଏଆଇ ଚାଟ୍ ସହାୟକ</string>
-    <string name="ai_chat_subtitle_not_downloaded">Qwen 2.5 ମୋଡେଲ୍ ଡାଉନଲୋଡ୍ କରନ୍ତୁ (%1$d MB)</string>
+    <string name="ai_chat_subtitle_not_downloaded">Qwen 3 ମୋଡେଲ୍ ଡାଉନଲୋଡ୍ କରନ୍ତୁ (%1$d MB)</string>
     <string name="ai_chat_subtitle_downloading">ଡାଉନଲୋଡ୍ ହେଉଛି… %1$d%%</string>
     <string name="ai_chat_subtitle_paused">ଡାଉନଲୋଡ୍ ବିରତି ହେଲା। ପୁନରାରମ୍ଭ କରିବାକୁ ଟ୍ୟାପ୍ କରନ୍ତୁ।</string>
     <string name="ai_chat_subtitle_completed">ଚାଟ୍ ପାଇଁ Qwen ତୟାର</string>

@@ -44,6 +44,18 @@ class ModelRepository @Inject constructor(
         return file
     }
     
+    /** Removes model files left over from previous model versions (the old one was ~1.6 GB). */
+    private fun deleteLegacyModelFiles() {
+        val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: return
+        Constants.ModelDownload.LEGACY_MODEL_FILE_NAMES
+            .map { File(dir, it) }
+            .filter { it.exists() }
+            .forEach { file ->
+                val deleted = file.delete()
+                Log.d("ModelRepository", "Deleted legacy model ${file.name}: $deleted")
+            }
+    }
+
     fun isModelDownloaded(): Boolean {
         val modelFile = getModelFile()
         val exists = modelFile.exists()
@@ -75,6 +87,7 @@ class ModelRepository @Inject constructor(
                 return@launch
             }
 
+            deleteLegacyModelFiles()
             val isDownloaded = isModelDownloaded()
             val newState = if (isDownloaded) {
                 ModelState.READY

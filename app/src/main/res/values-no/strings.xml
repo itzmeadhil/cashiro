@@ -295,7 +295,7 @@
     <string name="chat_memory_almost_full_warning_format">Chatte minne er %1$d%% full. Vurder å fjerne snart.</string>
     <string name="chat_memory_usage_format">Chat-minne er %1$d%% fullt.</string>
     <string name="clear">Tøm</string>
-    <string name="qwen_model_messages_format">Qwen 2.5 • %1$d meldinger</string>
+    <string name="qwen_model_messages_format">Qwen 3 • %1$d meldinger</string>
     <string name="tokens_format">%1$s tokens</string>
     <string name="context_usage">Kontekst bruk</string>
     <string name="percentage_format_no_brackets">%1$d%%</string>
@@ -749,7 +749,7 @@
     <string name="smart_rules_subtitle">Automatisk kategorisering av transaksjoner</string>
     <string name="data_privacy_subtitle">Administrer dine data- og personverninnstillinger</string>
     <string name="ai_chat_assistant">AI Chat-assistent</string>
-    <string name="ai_chat_subtitle_not_downloaded">Last ned Qwen 2.5-modell (%1$d MB)</string>
+    <string name="ai_chat_subtitle_not_downloaded">Last ned Qwen 3-modell (%1$d MB)</string>
     <string name="ai_chat_subtitle_downloading">Laster ned… %1$d%%</string>
     <string name="ai_chat_subtitle_paused">Nedlasting satt på pause. Trykk for å gjenoppta.</string>
     <string name="ai_chat_subtitle_completed">Qwen klar for chat</string>

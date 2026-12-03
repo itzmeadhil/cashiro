@@ -297,7 +297,7 @@
     <string name="chat_memory_almost_full_warning_format">च्याट मेमोरी %1$d%% भरिएको छ। चाँडै खाली गर्न विचार गर्नुहोस्।</string>
     <string name="chat_memory_usage_format">च्याट मेमोरी %1$d%% भरिएको छ।</string>
     <string name="clear">खाली गर्नुहोस्</string>
-    <string name="qwen_model_messages_format">Qwen 2.5 • %1$d सन्देशहरू</string>
+    <string name="qwen_model_messages_format">Qwen 3 • %1$d सन्देशहरू</string>
     <string name="tokens_format">%1$s टोकनहरू</string>
     <string name="context_usage">सन्दर्भ प्रयोग</string>
     <string name="percentage_format_no_brackets">%1$d%%</string>
@@ -752,7 +752,7 @@
     <string name="smart_rules_subtitle">स्वचालित लेनदेन वर्गीकरण</string>
     <string name="data_privacy_subtitle">तपाईंको डेटा र गोप्यता सेटिङहरू व्यवस्थापन गर्नुहोस्</string>
     <string name="ai_chat_assistant">एआई च्याट सहायक</string>
-    <string name="ai_chat_subtitle_not_downloaded">Qwen 2.5 मोडेल डाउनलोड गर्नुहोस् (%1$d MB)</string>
+    <string name="ai_chat_subtitle_not_downloaded">Qwen 3 मोडेल डाउनलोड गर्नुहोस् (%1$d MB)</string>
     <string name="ai_chat_subtitle_downloading">डाउनलोड हुँदैछ… %1$d%%</string>
     <string name="ai_chat_subtitle_paused">डाउनलोड रोकियो। पुन: सुरु गर्न ट्याप गर्नुहोस्।</string>
     <string name="ai_chat_subtitle_completed">च्याटको लागि Qwen तयार छ</string>
